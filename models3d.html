@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>swordfestival · sprites into 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 26px 30px 80px; background: #17141f; color: #f3ead7; font: 500 15px/1.5 "M PLUS Rounded 1c", "Segoe UI", system-ui, sans-serif; }
+      canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1; }
+      h1 { margin: 0 0 4px; font: 400 30px/1.15 "Dela Gothic One", "Arial Black", sans-serif; color: #e8b04a; }
+      p { margin: 0; max-width: 76ch; color: #b9b0c6; }
+      a { color: #e8b04a; }
+      .bar { display: flex; gap: 18px; align-items: center; margin: 14px 0 6px; flex-wrap: wrap; }
+      label { display: flex; gap: 7px; align-items: center; color: #cfc7da; }
+      .head, .row { display: grid; grid-template-columns: 130px repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: stretch; }
+      .head { position: sticky; top: 0; z-index: 2; background: #17141f; padding: 10px 0; margin-top: 12px; }
+      .head b { display: block; font: 400 16px/1.2 "Dela Gothic One", "Arial Black", sans-serif; }
+      .head small { display: block; font-size: 12.5px; line-height: 1.35; color: #a79fb4; }
+      .row { margin-top: 12px; }
+      .name { background: #221e2e; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+      .name b { font: 400 16px/1.2 "Dela Gothic One", "Arial Black", sans-serif; }
+      .name img { width: 96px; height: 96px; image-rendering: pixelated; align-self: center; }
+      .cell { height: 340px; background: #221e2e; border-radius: 8px; position: relative; }
+      .cell small { position: absolute; left: 9px; bottom: 6px; font-size: 12px; color: #8f869e; z-index: 2; }
+    </style>
+  </head>
+  <body>
+    <canvas id="gl"></canvas>
+    <h1>Sprites into 3D</h1>
+    <p>Every sword modelled by hand in Blender to match its picture, then cut into blocks. Turning so every side shows. The last column is the flat cut-out the game uses today. <a href="/assets.html">The pictures</a>, <a href="/">the fights</a></p>
+    <div class="bar">
+      <label><input id="spin" type="checkbox" checked /> Turn</label>
+      <label><input id="lit" type="checkbox" checked /> Shade with light</label>
+    </div>
+    <div class="head" id="head"><div></div></div>
+    <div id="rows"></div>
+    <script type="module" src="/src/models3d-main.ts"></script>
+  </body>
+</html>

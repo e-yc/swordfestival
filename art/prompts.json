@@ -1,0 +1,349 @@
+{
+  "style": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text.",
+  "swords": [
+    {
+      "id": "emberline",
+      "name": "Emberline",
+      "clan": "Ashgrove",
+      "look": "hood, shoulder plate, bright face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A long sword whose blade is a single tongue of flame: it wavers left then right three times and thins to a sharp point. Deep orange at the edges, a bright yellow-white core running up the middle, small sparks breaking off the tip. Plain leather-wrapped grip, a blocky gold crossguard and pommel, scorched black where blade meets guard. Glow accents in orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: black, cropped short. Headwear: a hood in red. Clothes: a plain red tunic, the clan colour of Ashgrove, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, bright open expression. Their sword is Emberline: a blade like a tongue of flame. Their art is Flame Wave: Throws a wave of fire that leaves the ground burning behind it."
+    },
+    {
+      "id": "quickwater",
+      "name": "Quickwater",
+      "clan": "Marrow",
+      "look": "bunny hood, sash, scarf, bright face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A slender, narrow sword made of clear running water held in the shape of a blade: pale aqua, almost see-through, with three bright foam-white ripple bands crossing it and a drop falling from the tip. Thin silver crossguard shaped like a wave crest, grip wrapped in teal cord. Glow accents in teal.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, slight and narrow-shouldered, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: auburn, a chin-length bob. Headwear: a bunny hood in teal. Clothes: a plain teal tunic, the clan colour of Marrow, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream sash on the chest; a long scarf trailing behind. Face: tall black eyes with a white highlight, small blush marks, bright open expression. Their sword is Quickwater: a thin, rippling blade of clear water. Their art is Flicker: Vanishes and cuts three times from three sides."
+    },
+    {
+      "id": "longmercy",
+      "name": "Longmercy",
+      "clan": "Holloway",
+      "look": "cap, spot, cape, bright face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A very long, pale crescent blade that starts straight at the guard and curves away like a quarter moon toward a fine point. Soft lilac-white, glowing faintly along the inner edge, a thin violet stripe near the base. Small round guard like a full moon, dark indigo grip, a silver tassel. Glow accents in pale violet.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: blond, tied back in a ponytail. Headwear: a cap in violet. Clothes: a plain violet tunic, the clan colour of Holloway, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream spot on the chest; a cape. Face: tall black eyes with a white highlight, small blush marks, bright open expression. Their sword is Longmercy: a long crescent, pale as the moon. Their art is Moonfall: Calls a pillar of moonlight down on the opponent."
+    },
+    {
+      "id": "kindly-wren",
+      "name": "Kindly Wren",
+      "clan": "Tern",
+      "look": "fish hat, spot, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword that is a living branch: a straight brown bough with rough bark, four broad green leaves growing alternately from its sides, and a single pink blossom open at the very tip. A knot in the wood serves as the guard; the grip is the same branch wrapped in green twine. Glow accents in pale green.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: auburn, cropped short. Headwear: a fish hat in yellow. Clothes: a plain yellow tunic, the clan colour of Tern, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream spot on the chest. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Kindly Wren: a green branch still in leaf. Their art is Bloom: Plants a grove that heals its wielder and slows the opponent inside it."
+    },
+    {
+      "id": "bellhammer",
+      "name": "Bellhammer",
+      "clan": "Vask",
+      "look": "kettle helm, stripe, shoulder plate, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword with a hammer for a head: a short thick steel shaft ending in a wide, heavy, square hammer block twice as broad as the shaft, banded with a bright blue stripe, its face dented from use. Stout wooden grip bound in blue cloth, iron ring pommel. Glow accents in orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, broad-shouldered and stocky, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: blond, tied back in a ponytail. Headwear: a kettle helm in blue. Clothes: a plain blue tunic, the clan colour of Vask, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream stripe on the chest; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Bellhammer: a sword with a hammer for a head. Their art is Thunderclap: Leaps high and comes down on the opponent like a bolt."
+    },
+    {
+      "id": "old-patience",
+      "name": "Old Patience",
+      "clan": "Orrin",
+      "look": "bunny hood, stripe, shoulder plate, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A plain, broad slab of grey stone carved into a sword: thick, flat, square-tipped with worn chipped corners, a thin pink inlay line running down its centre. No real guard, only a shoulder cut into the stone; the grip is wrapped in faded pink ribbon. Glow accents in pale pink.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: navy, a chin-length bob. Headwear: a bunny hood in pink. Clothes: a plain pink tunic, the clan colour of Orrin, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream stripe on the chest; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Old Patience: a plain grey slab of stone. Their art is Spirit Blades: Gathers up to three spirit blades over time and when struck, then looses them to hunt the opponent."
+    },
+    {
+      "id": "barracuda",
+      "name": "Barracuda",
+      "clan": "Pell",
+      "look": "cat ears, shoulder plate, content face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword shaped exactly like a long silver fish held by its tail: forked dark-blue tail fin at the hilt, a narrow body swelling toward the head, a pointed snout for the tip, one round black eye, a blue lateral stripe, a small dark fin on the back and belly. Scales suggested by lighter pixels. The grip emerges from between the tail fins. Glow accents in teal.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, slight and narrow-shouldered, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: brown. Hair: white, cropped short. Headwear: a cat ears in pale blue. Clothes: a plain pale blue tunic, the clan colour of Pell, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, eyes closed in two calm lines. Their sword is Barracuda: a sword shaped like a long silver fish. Their art is Submerge: Sinks into the ground, swims to the opponent and bursts up beneath them, knocking them into the air."
+    },
+    {
+      "id": "lumba",
+      "name": "Lumba",
+      "clan": "Dunmore",
+      "look": "kettle helm, sash, shoulder plate, eyepatch face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword that is a great log: a thick round length of brown timber with three darker rings of bark around it, the cut end pale with growth rings at the tip, and one small green leafy twig sprouting from the side. Twice as thick as an ordinary blade. A short stub of branch for a grip, wrapped in rope. Glow accents in orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, broad-shouldered and stocky, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: auburn, tied back in a ponytail. Headwear: a kettle helm in orange. Clothes: a plain orange tunic, the clan colour of Dunmore, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream sash on the chest; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, a black eyepatch over the left eye. Their sword is Lumba: a sword shaped like a great log. Their art is Timber: The sword grows into a huge log and comes down in one great swing. It stays grown for five seconds: longer and harder-hitting, but slow."
+    },
+    {
+      "id": "scotchbonnet",
+      "name": "Scotch Bonnet",
+      "clan": "Capsa",
+      "look": "cat hood, spot, scarf, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword that is a red chilli pepper on its stalk: a short green curled stalk at the hilt, a plump glossy scarlet pepper swelling then tapering to a wrinkled point that bends slightly to one side, a white highlight down its length, heat shimmer above it. Glow accents in red.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: auburn, tied back in a ponytail. Headwear: a cat hood in red. Clothes: a plain red tunic, the clan colour of Capsa, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream spot on the chest; a long scarf trailing behind. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Scotch Bonnet: a red chilli pepper on its stalk. Their art is Heat Rising: Takes on the heat: for a while it is quicker and sharper, and its light cuts open whole sequences."
+    },
+    {
+      "id": "hummingbird",
+      "name": "Hummingbird",
+      "clan": "Nectar",
+      "look": "bunny ears, spot, scarf, eyepatch face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword shaped like a hummingbird flying beak-first: a plump emerald body near the hilt with a rose-pink throat, one small wing raised in a blur, and a very long needle-thin dark beak for the blade. Glow accents in teal.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, slight and narrow-shouldered, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: brown. Hair: auburn, a chin-length bob. Headwear: a bunny ears in teal. Clothes: a plain teal tunic, the clan colour of Nectar, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream spot on the chest; a long scarf trailing behind. Face: tall black eyes with a white highlight, small blush marks, a black eyepatch over the left eye. Their sword is Hummingbird: a hummingbird, beak first. Their art is Sip: Gathers itself, then lets go nine stabs into the cone ahead in well under a second."
+    },
+    {
+      "id": "dragonfly",
+      "name": "Dragonfly",
+      "clan": "Reedmace",
+      "look": "fox ears, stripe, scarf, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword shaped like a dragonfly: a long thin segmented sky-blue body for the blade ending in a bright tip, and two pairs of pale translucent wings spread out to either side near the middle like a crossguard set too far forward. Glow accents in pale teal.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, slight and narrow-shouldered, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: brown, cropped short. Headwear: a fox ears in blue. Clothes: a plain blue tunic, the clan colour of Reedmace, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream stripe on the chest; a long scarf trailing behind. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Dragonfly: a dragonfly, wings out. Their art is Skim: A rush in three parts, each a dash and a strike. It only goes on if the last part landed."
+    },
+    {
+      "id": "lighthouse",
+      "name": "Lighthouse",
+      "clan": "Skerry",
+      "look": "ponytail hair, no hat, cape, eyepatch face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword that is a lighthouse: a tapering tower in broad red and white stripes, a dark gallery rail near the top, and a glowing pale-yellow lamp room at the tip throwing two short beams of light. Glow accents in pale orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: blond, tied back in a ponytail. Headwear: none, hair showing. Clothes: a plain red tunic, the clan colour of Skerry, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cape. Face: tall black eyes with a white highlight, small blush marks, a black eyepatch over the left eye. Their sword is Lighthouse: a striped lighthouse, lamp at the tip. Their art is Beacon: A long wind-up in plain view, the lane following the opponent until the last moment; then a beam of light down it."
+    },
+    {
+      "id": "candlewick",
+      "name": "Candlewick",
+      "clan": "Tallow",
+      "look": "frog hat, spot, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A tall cream-coloured candle held as a sword: a straight waxy column with drips running down one side, a short black wick, and a steady orange teardrop flame at the tip with a yellow core. A brass candle-cup for a guard. Glow accents in orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, slight and narrow-shouldered, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: navy, a chin-length bob. Headwear: a frog hat in pale orange. Clothes: a plain pale orange tunic, the clan colour of Tallow, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream spot on the chest. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Candlewick: a tall candle, lit. Their art is Short Fuse: A jab that leaves a lit fuse on the opponent. Two seconds later it goes off, wherever they have got to."
+    },
+    {
+      "id": "toadstool",
+      "name": "Toadstool",
+      "clan": "Sporeling",
+      "look": "fish hat, shoulder plate, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword that is a toadstool: a thick pale cream stalk for the shaft, and at the end a broad domed red cap with white spots, three steps wide, a frill of gills showing underneath. Glow accents in red.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: brown, cropped short. Headwear: a fish hat in red. Clothes: a plain red tunic, the clan colour of Sporeling, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Toadstool: a red toadstool with white spots. Their art is Fairy Ring: Plants two toadstools on the ground ahead. They wait, and go off when the opponent steps on one."
+    },
+    {
+      "id": "snowglobe",
+      "name": "Snowglobe",
+      "clan": "Flurry",
+      "look": "cat ears, stripe, scarf, content face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A snow globe on a brass stand held as a sword: a short brass handle and collar, and a large clear glass globe at the end, pale blue inside with white flakes swirling and a tiny white pine tree at its centre. Glow accents in pale grey.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: brown. Hair: auburn, a chin-length bob. Headwear: a cat ears in pale blue. Clothes: a plain pale blue tunic, the clan colour of Flurry, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream stripe on the chest; a long scarf trailing behind. Face: tall black eyes with a white highlight, small blush marks, eyes closed in two calm lines. Their sword is Snowglobe: a snow globe on a brass stand. Their art is Shake: Fills the whole clearing with snow for six seconds: the opponent is slowed and worn down wherever they stand."
+    },
+    {
+      "id": "skillet",
+      "name": "Skillet",
+      "clan": "Larder",
+      "look": "kettle helm, sash, shoulder plate, bright face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A cast-iron frying pan held as a sword: a long flat black handle with a hole in the end, a wide round heavy pan for the blade, its inside glowing orange-hot, a rim of grey steel. Glow accents in red.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, broad-shouldered and stocky, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: dark brown. Hair: navy, cropped short. Headwear: a kettle helm in charcoal. Clothes: a plain charcoal tunic, the clan colour of Larder, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream sash on the chest; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, bright open expression. Their sword is Skillet: a cast-iron frying pan. Their art is Flip: Holds a guard that sends slash waves and thrown blades back where they came from, and answers a blow with one of its own."
+    },
+    {
+      "id": "peacock",
+      "name": "Peacock",
+      "clan": "Plume",
+      "look": "bunny ears, scarf, eyepatch face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword that is a single peacock feather: a fine pale quill for the shaft, widening into a broad fan of teal fronds at the end, with the round eye of the feather in violet, blue and gold at its centre. Glow accents in teal.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: auburn, cropped short. Headwear: a bunny ears in teal. Clothes: a plain teal tunic, the clan colour of Plume, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a long scarf trailing behind. Face: tall black eyes with a white highlight, small blush marks, a black eyepatch over the left eye. Their sword is Peacock: a peacock feather, eye and all. Their art is Fan Out: Calls up a spirit peacock that stays for six seconds, loosing a hunting blade every second."
+    },
+    {
+      "id": "porcupine",
+      "name": "Porcupine",
+      "clan": "Bramble",
+      "look": "bunny ears, diamond, stern face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword that is a fistful of quills: a short wooden handle from which five long cream-coloured quills fan forward, the middle one longest, each tipped dark brown, bound at the base with a leather band. Glow accents in pale orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: black, cropped short. Headwear: a bunny ears in dark red. Clothes: a plain dark red tunic, the clan colour of Bramble, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream diamond on the chest. Face: tall black eyes with a white highlight, small blush marks, low stern brows. Their sword is Porcupine: a fistful of quills. Their art is Bristle: Holds a guard of quills. Whatever strikes it is turned aside and answered with a great cut."
+    },
+    {
+      "id": "harpoon",
+      "name": "Harpoon",
+      "clan": "Whalebone",
+      "look": "kettle helm, spot, cape, bright face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A barbed whaling harpoon: a long weathered bone-white shaft, a steel head with two swept-back barbs, and a loop of pale blue rope coiled from the middle of the shaft and trailing. Glow accents in pale teal.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: fair. Hair: white, cropped short. Headwear: a kettle helm in pale grey. Clothes: a plain pale grey tunic, the clan colour of Whalebone, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream spot on the chest; a cape. Face: tall black eyes with a white highlight, small blush marks, bright open expression. Their sword is Harpoon: a barbed whaling harpoon. Their art is Reel In: Throws a line down the lane shown. If it catches, the opponent is hauled in and the sword comes down on them."
+    },
+    {
+      "id": "whirligig",
+      "name": "Whirligig",
+      "clan": "Tumble",
+      "look": "ponytail hair, no hat, diamond, shoulder plate, eyepatch face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A sword whose head is a wooden spinning top: a thin dowel grip and shaft leading to a wide striped top, magenta and teal bands, tapering to a dark metal point at the tip, with motion lines suggesting it turns. Glow accents in orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: white, tied back in a ponytail. Headwear: none, hair showing. Clothes: a plain pink tunic, the clan colour of Tumble, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream diamond on the chest; a shoulder plate. Face: tall black eyes with a white highlight, small blush marks, a black eyepatch over the left eye. Their sword is Whirligig: a wooden spinning top. Their art is Spin Out: Spins into the opponent in a whirl of spin, striking again and again, and throws them clear at the end."
+    },
+    {
+      "id": "buzzsaw",
+      "name": "Buzzsaw",
+      "clan": "Sawmill",
+      "look": "cat hood, spot, cape, content face",
+      "swordPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A weapon icon, drawn upright with the tip at the top, 64 by 64 pixels. A circular saw blade on a pole: a wooden pole ending in a wide round steel disc edged with square teeth all the way round, an orange hub at its centre, sawdust flecks around it. Glow accents in orange.",
+      "characterPrompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. A full-body character, three-quarter front view, 64 by 64 pixels. A small blocky festival swordfighter, about three heads tall with a slightly oversized square head, of ordinary build, standing in a relaxed ready stance and holding the sword described below in the right hand. Skin: light tan. Hair: white, tied back in a ponytail. Headwear: a cat hood in grey. Clothes: a plain grey tunic, the clan colour of Sawmill, with a darker skirt below a brown leather belt, dark indigo trousers and chunky brown boots; a cream spot on the chest; a cape. Face: tall black eyes with a white highlight, small blush marks, eyes closed in two calm lines. Their sword is Buzzsaw: a circular saw blade on a pole. Their art is Rip Cut: Throws the sword. It cuts on the way out, turns, and cuts again on the way back, throwing the opponent clear."
+    }
+  ],
+  "relics": [
+    {
+      "id": "phoenix",
+      "name": "Phoenix Feather",
+      "effect": "The first blow that would finish you does not: you rise at 20 health in a burst of flame. Once.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a single long feather, flame-orange fading to gold at the tip, edges curling like fire, a few embers drifting up from it."
+    },
+    {
+      "id": "giant",
+      "name": "Giant's Belt",
+      "effect": "You are a third bigger. You take much less damage and are thrown less far, hit a little harder, and move slower.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a wide brown leather belt with an oversized square brass buckle stamped with a mountain."
+    },
+    {
+      "id": "tiny",
+      "name": "Shrinking Cap",
+      "effect": "You are a third smaller and quicker on your feet. One attack in eight passes clean over you. You hit a little softer.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a small pointed mint-green cap with a bell on its tip, far too small for anyone."
+    },
+    {
+      "id": "leech",
+      "name": "Leech Fang",
+      "effect": "Every hit heals you for nearly a third of the damage it deals.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a curved white fang hung on a red cord, a single drop of red at its point."
+    },
+    {
+      "id": "bramble",
+      "name": "Bramble Coat",
+      "effect": "When you are struck, thorns fly out and hunt the one who struck you.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a small coat woven from dark green thorny vines, a few red berries among the thorns."
+    },
+    {
+      "id": "moonshard",
+      "name": "Moon Shard",
+      "effect": "A shard circles you and, every few seconds, flies off to hunt the opponent.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a jagged sliver of pale lilac crystal, crescent-shaped, glowing softly, with two tiny motes orbiting it."
+    },
+    {
+      "id": "missile",
+      "name": "Fox Rocket",
+      "effect": "Every third hit you land fires a rocket that chases the opponent and explodes.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a small toy rocket with an orange nose-cone, a fox face painted on its side and a lit fuse for a tail."
+    },
+    {
+      "id": "ghost",
+      "name": "Paper Mask",
+      "effect": "A ghost of you follows behind and lunges at the opponent every few seconds.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a white paper mask with two round eye holes and a simple smiling mouth, a faint pale double of it just behind."
+    },
+    {
+      "id": "frostaura",
+      "name": "Winter's Heart",
+      "effect": "A ring of frost surrounds you. An opponent inside it is slowed and worn down.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a heart carved from blue ice, frost crystals growing from its surface, cold mist falling from it."
+    },
+    {
+      "id": "nova",
+      "name": "Last Breath",
+      "effect": "When you fall below 25 health, a huge blast goes off around you. It recharges.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a small corked glass bottle holding a swirling pink-white breath of light, cracks spreading across the glass."
+    },
+    {
+      "id": "stormjar",
+      "name": "Storm Jar",
+      "effect": "Every few seconds lightning comes down where the opponent is standing.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a squat clay jar with a rope-tied lid, a yellow lightning bolt crackling out from under the lid."
+    },
+    {
+      "id": "emberboots",
+      "name": "Ember Boots",
+      "effect": "You leave burning ground behind you as you run.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a pair of sturdy leather boots, soles glowing red-hot, small flames licking from the heels."
+    },
+    {
+      "id": "powderkeg",
+      "name": "Powder Keg",
+      "effect": "Every dodge roll leaves a bomb where you were standing.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a small wooden barrel bound with iron hoops, a red skull mark on its side, a fizzing fuse on top."
+    },
+    {
+      "id": "behemoth",
+      "name": "Thunder Drum",
+      "effect": "Every hit you land explodes, and hits harder for it.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a round war drum with a red body and gold studs, a lightning bolt painted on its skin, a shockwave ring leaving it."
+    },
+    {
+      "id": "sticky",
+      "name": "Burr Bomb",
+      "effect": "One hit in three sticks a bomb to the opponent that goes off a moment later.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a spiky green burr the size of a fist with a short lit fuse, sticky strands hanging off it."
+    },
+    {
+      "id": "fireband",
+      "name": "Ring of Cinders",
+      "effect": "A hit that throws the opponent leaves a pillar of fire burning where they stood.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a thick finger ring of dark iron set with a glowing orange ember, a thread of flame rising from it."
+    },
+    {
+      "id": "iceband",
+      "name": "Ring of Rime",
+      "effect": "A hit that throws the opponent freezes them solid in a blast of ice.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a thick finger ring of pale silver set with a chip of blue ice, frost spreading across the band."
+    },
+    {
+      "id": "hook",
+      "name": "Butcher's Hook",
+      "effect": "One hit in five drags the opponent back to you on a chain.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a heavy iron butcher’s hook on a short length of chain."
+    },
+    {
+      "id": "knuckle",
+      "name": "Iron Knuckle",
+      "effect": "Every fourth hit you land strikes for double.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a blocky iron knuckle-duster with four rounded studs, scuffed and dented."
+    },
+    {
+      "id": "burning",
+      "name": "Ember Brand",
+      "effect": "Every hit sets the opponent alight for three seconds.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a branding iron with a long handle, its end glowing orange in the shape of a flame."
+    },
+    {
+      "id": "frost",
+      "name": "Frozen Tear",
+      "effect": "Every hit chills the opponent. The third hit on someone chilled freezes them solid for a moment.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a single large teardrop of solid blue ice with a white highlight."
+    },
+    {
+      "id": "glass",
+      "name": "Glass Heart",
+      "effect": "You deal far more damage, and take far more.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a heart blown from clear rose-tinted glass, a hairline crack running across it."
+    },
+    {
+      "id": "redmask",
+      "name": "Red Mask",
+      "effect": "Below 40 health you hit far harder and move faster.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a scarlet festival mask with angry slanted eye holes and two short horns."
+    },
+    {
+      "id": "skull",
+      "name": "Cursed Skull",
+      "effect": "You hit half as hard again, but your health drains away second by second.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a small yellowed skull with glowing violet eye sockets and violet smoke rising from the crown."
+    },
+    {
+      "id": "twin",
+      "name": "Mirror Shard",
+      "effect": "Every slash wave you throw splits off two more.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a shard of mirror, triangular, showing a second smaller shard reflected inside it."
+    },
+    {
+      "id": "homing",
+      "name": "Seeker's Eye",
+      "effect": "Everything you throw curves hard toward the opponent.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a single eyeball of amber glass with a slit pupil, set in a brass ring."
+    },
+    {
+      "id": "ricochet",
+      "name": "Rubber Blade",
+      "effect": "What you throw bounces off the treeline, twice, and flies much further.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a short stubby sword made of pink rubber, bent as if it has just bounced."
+    },
+    {
+      "id": "spellblade",
+      "name": "Spellblade Ring",
+      "effect": "Your heavy swing throws a slash wave out of the cone.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a gold finger ring whose setting is a tiny silver sword blade standing upright."
+    },
+    {
+      "id": "aftershock",
+      "name": "Echo Drum",
+      "effect": "Your burst goes off twice more, wider each time.",
+      "prompt": "Pixel art, crisp hard-edged pixels, no anti-aliasing, bold dark-plum outline, three-tone cel shading with the light from the upper left, chunky blocky forms as if built from painted wooden blocks, warm festival palette, transparent background, single subject centred, no text. An item icon, 32 by 32 pixels, floating with a soft glow beneath it: a small hand drum with two ripple rings spreading out from its skin."
+    }
+  ]
+}

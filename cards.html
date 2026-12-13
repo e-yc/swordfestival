@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>swordfestival · relic cards</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #1a1626;
+        --cream: #f6ecd6;
+        --gold: #f2b84b;
+        --rarity: #c77dff;
+        --display: "Dela Gothic One", "Arial Black", Impact, sans-serif;
+        --text: "M PLUS Rounded 1c", "Trebuchet MS", "Segoe UI", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #0c0a14; color: var(--cream); font: 500 14px/1.45 var(--text); }
+      header { padding: 22px 28px 6px; max-width: 1380px; margin: 0 auto; }
+      h1 { font: 400 26px/1.1 var(--display); color: var(--gold); margin: 0 0 6px; }
+      header p { margin: 0 0 12px; max-width: 70ch; color: #c9c0b0; }
+      .bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+      .bar label { display: flex; gap: 6px; align-items: center; }
+      select, button { font: 700 14px var(--text); color: var(--cream); background: #1d1930; border: 1px solid #3a3454; border-radius: 6px; padding: 6px 10px; }
+      button { cursor: pointer; }
+      button:hover, select:hover { border-color: var(--gold); }
+      main { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 22px; padding: 18px 28px 60px; max-width: 1380px; margin: 0 auto; }
+      figure { margin: 0; }
+      figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+      figcaption b { font: 400 20px var(--display); color: var(--gold); min-width: 1.6em; }
+      figcaption span { color: #c9c0b0; }
+      figcaption strong { color: var(--cream); font-weight: 800; }
+
+      /* The bottom of the game's frame, at just over half size: 1080 game pixels across becomes 560 here. */
+      .stage {
+        position: relative; height: 270px; border-radius: 10px; overflow: hidden;
+        background:
+          radial-gradient(120% 90% at 30% 0%, #c4741f 0%, #a85a18 45%, #7c3d12 100%);
+      }
+      .stage::before { /* the checker of the arena floor, faintly */
+        content: ""; position: absolute; inset: 0; opacity: 0.16;
+        background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 120px 120px;
+        transform: perspective(500px) rotateX(48deg) scale(2.2) rotate(28deg);
+      }
+      .card { position: absolute; left: 12px; bottom: 12px; }
+      canvas.model { display: block; width: 100%; height: 100%; }
+      .go .card { animation: rise 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both; }
+      @keyframes rise { from { transform: translateY(130%); opacity: 0; } to { transform: none; opacity: 1; } }
+      .kicker { font: 800 11px var(--text); color: rgba(246, 236, 214, 0.7); }
+      .name { font: 400 18px/1.05 var(--display); color: var(--rarity); }
+      .desc { font: 700 11.5px/1.3 var(--text); color: var(--cream); }
+
+      /* 1 · the card as it is now */
+      .v1 { width: 272px; min-height: 102px; padding: 6px 0; background: rgba(16, 13, 28, 0.9); border: 3px solid var(--rarity); border-radius: 12px; display: grid; grid-template-columns: 88px 1fr; align-items: center; }
+      .v1 .well { height: 96px; background: radial-gradient(circle, color-mix(in srgb, var(--rarity) 40%, transparent), transparent 68%); }
+      .v1 .words { padding: 0 10px 0 2px; }
+
+      /* 2 · slanted banner, cut like the health bars, the relic breaking out of it */
+      .v2 { width: 340px; min-height: 84px; left: 0; padding-top: 14px; }
+      .v2 .strip { position: absolute; inset: 14px 0 0 0; background: linear-gradient(90deg, var(--ink) 0 62%, color-mix(in srgb, var(--ink) 80%, transparent)); clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); border-top: 4px solid var(--rarity); }
+      .v2 .well { position: absolute; left: 6px; top: -14px; width: 100px; height: 100px; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.45)); }
+      .v2 .words { position: relative; margin: 8px 40px 8px 108px; }
+      .v2 .name { font-size: 19px; }
+
+      /* 3 · a collectible card, upright */
+      .v3 { width: 140px; min-height: 196px; background: linear-gradient(160deg, #2a2440, #15121f); border-radius: 10px; padding: 6px; box-shadow: 0 0 0 3px var(--rarity), 0 8px 0 rgba(0, 0, 0, 0.4); }
+      .v3 .well { height: 96px; border-radius: 6px; background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--rarity) 55%, #fff 0%), #1b1730 75%); }
+      .v3 .name { font-size: 14px; text-align: center; margin: 6px 0 3px; }
+      .v3 .desc { font-size: 10px; text-align: center; }
+      .v3 .kicker { position: absolute; top: 9px; left: 11px; background: var(--rarity); color: var(--ink); padding: 0 5px; border-radius: 3px; font-size: 9.5px; }
+
+      /* 4 · a paper festival tag on a string */
+      .v4 { width: 296px; min-height: 100px; background: #f4ead2; color: var(--ink); border-radius: 4px; display: grid; grid-template-columns: 84px 1fr; align-items: center; transform: rotate(-2deg); box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35); clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); }
+      .v4::after { content: ""; position: absolute; right: 26px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #7c3d12; box-shadow: inset 0 0 0 2px #c9b98f; }
+      .v4 .well { height: 96px; border-right: 2px dashed #c9b98f; }
+      .v4 .words { padding: 8px 46px 9px 10px; }
+      .v4 .kicker { color: #8a6a3a; }
+      .v4 .name { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rarity); text-decoration-thickness: 4px; text-underline-offset: 3px; }
+      .v4 .desc { color: #3a3048; }
+
+      /* 5 · no panel at all: lettering straight on the scene */
+      .v5 { width: 310px; height: 92px; display: grid; grid-template-columns: 92px 1fr; align-items: center; }
+      .v5 .well { height: 92px; filter: drop-shadow(0 0 0 var(--ink)) drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.5)); }
+      .v5 .name { font-size: 22px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+      .v5 .desc { font-size: 12px; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; margin-top: 3px; }
+      .v5 { background: radial-gradient(ellipse at center, rgba(10, 8, 20, 0.62), rgba(10, 8, 20, 0.36) 55%, rgba(10, 8, 20, 0) 100%) no-repeat center / 118% 150%; }
+      .v5 .kicker { order: 3; display: inline-block; justify-self: start; margin-top: 6px; padding: 1px 8px 2px; border-radius: 4px; background: var(--rarity); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); font-size: 10.5px; font-weight: 900; }
+      .v5 .words { display: grid; }
+
+      /* 6 · a comic caption box, like the impact frames */
+      .v6 { width: 290px; min-height: 98px; align-items: stretch; background: #fff3b8; color: var(--ink); border: 4px solid var(--ink); display: grid; grid-template-columns: 90px 1fr; align-items: center; transform: rotate(-2.5deg); box-shadow: 6px 6px 0 var(--ink); }
+      .v6 .well { min-height: 90px; display: grid; align-items: center; border-right: 4px solid var(--ink); background: radial-gradient(circle, var(--ink) 1.4px, transparent 1.6px) 0 0 / 7px 7px, var(--rarity); }
+      .v6 .words { padding: 7px 10px 8px; align-self: center; }
+      .v6 .kicker { display: inline-block; background: var(--ink); color: #fff3b8; padding: 0 6px; transform: skewX(-10deg); margin-bottom: 3px; }
+      .v6 .name { color: var(--ink); font-size: 19px; }
+      .v6 .desc { color: var(--ink); }
+
+      /* 7 · a wooden votive plaque hung on a cord */
+      .v7 { width: 262px; min-height: 118px; padding-top: 18px; }
+      .v7::before { content: ""; position: absolute; left: 50%; top: 0; width: 70px; height: 26px; margin-left: -35px; border: 3px solid #b8322a; border-bottom: 0; border-radius: 40px 40px 0 0; }
+      .v7 .board { position: relative; min-height: 100px; padding-top: 22px !important; background: repeating-linear-gradient(90deg, #d9a25a 0 22px, #cf9650 22px 24px), #d9a25a; color: #3a2414; clip-path: polygon(0 16%, 50% 0, 100% 16%, 100% 100%, 0 100%); display: grid; grid-template-columns: 78px 1fr; align-items: end; padding: 0 8px 8px; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.18); }
+      .v7 .well { height: 76px; }
+      .v7 .kicker { color: #8a4a1e; }
+      .v7 .name { color: #3a2414; font-size: 16px; }
+      .v7 .desc { color: #4a2e18; font-size: 10.5px; }
+      .v7 .words { border-left: 4px solid var(--rarity); padding-left: 7px; }
+
+      /* 8 · a medallion and two pills */
+      .v8 { width: 312px; min-height: 96px; }
+      .v8 .well { position: absolute; left: 0; top: 0; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(circle, #2c2644, var(--ink)); box-shadow: 0 0 0 4px var(--rarity), 0 0 0 7px var(--ink); z-index: 1; }
+      .v8 .name { position: absolute; left: 70px; top: 10px; padding: 5px 16px 5px 36px; background: var(--rarity); color: var(--ink); border-radius: 0 20px 20px 0; font-size: 17px; box-shadow: 0 0 0 3px var(--ink); white-space: nowrap; }
+      .v8 .desc { position: relative; margin: 48px 0 0 70px; padding: 5px 12px 6px 36px; background: rgba(16, 13, 28, 0.92); border-radius: 0 12px 12px 0; box-shadow: 0 0 0 3px var(--ink); }
+      .v8 .kicker { display: none; }
+
+      /* 9 · a broadcast lower third, the full width of the frame */
+      .v9 { left: 0; right: 0; bottom: 14px; height: 78px; display: grid; grid-template-columns: 96px 1fr; }
+      .v9 .well { background: var(--rarity); height: 78px; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+      .v9 .words { margin-left: -18px; padding: 9px 20px 0 30px; background: linear-gradient(90deg, rgba(16, 13, 28, 0.96) 60%, rgba(16, 13, 28, 0)); clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%); display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-content: start; }
+      .v9 .kicker { grid-column: 1 / -1; }
+      .v9 .name { font-size: 20px; white-space: nowrap; }
+      .v9 .desc { align-self: center; max-width: 34ch; }
+
+      /* 10 · a sticker slapped on, white edge and all */
+      .v10 { width: 178px; min-height: 178px; background: #fff; border-radius: 16px; padding: 8px; transform: rotate(4deg); box-shadow: 5px 7px 0 rgba(0, 0, 0, 0.4); }
+      .v10 .inner { min-height: 162px; border-radius: 10px; background: linear-gradient(170deg, var(--rarity), color-mix(in srgb, var(--rarity) 55%, var(--ink))); padding: 6px 8px; }
+      .v10 .well { height: 86px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35)); }
+      .v10 .name { color: #fff; font-size: 15px; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-align: center; }
+      .v10 .desc { color: var(--ink); font-size: 10px; font-weight: 800; text-align: center; margin-top: 3px; }
+      .v10 .kicker { display: none; }
+
+      /* 11 to 14 · frosted glass: the fight shows through, blurred, under a sheet with a lit edge */
+      .glass { width: 288px; min-height: 100px; display: grid; grid-template-columns: 92px 1fr; align-items: center; border-radius: 18px; padding: 6px 0;
+        -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); overflow: hidden; }
+      .glass::before { /* the sheen across the top of the sheet */
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 38%, rgba(255, 255, 255, 0) 60%); }
+      .glass::after { /* grain, so it reads as frosted and not just see-through */
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.28; mix-blend-mode: overlay;
+        background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+      .glass .well { height: 92px; position: relative; z-index: 1; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.3)); }
+      .glass .words { padding: 0 14px 0 2px; position: relative; z-index: 1; }
+      .glass .name { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+      .glass .desc { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+
+      /* 11 · clear frost: pale sheet, white edge */
+      .v11 { background: rgba(255, 255, 255, 0.2); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6), 0 10px 24px rgba(0, 0, 0, 0.3); }
+      .v11 .name { color: #fff; }
+      .v11 .words::before { content: ""; display: block; width: 34px; height: 5px; border-radius: 3px; background: var(--rarity); margin-bottom: 5px; box-shadow: 0 0 10px var(--rarity); }
+
+      /* 12 · smoked glass: dark sheet, the rarity colour glowing along its edge */
+      .v12 { background: rgba(18, 14, 32, 0.5); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rarity) 80%, #fff), 0 0 22px color-mix(in srgb, var(--rarity) 45%, transparent), 0 10px 24px rgba(0, 0, 0, 0.35); }
+
+      /* 13 · stained glass: the sheet itself in the rarity colour */
+      .v13 { background: linear-gradient(140deg, color-mix(in srgb, var(--rarity) 55%, transparent), color-mix(in srgb, var(--rarity) 22%, rgba(20, 16, 34, 0.4))); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 10px 24px rgba(0, 0, 0, 0.3); }
+      .v13 .name { color: #fff; }
+      .v13 .kicker { color: rgba(255, 255, 255, 0.85); }
+
+      /* 14 · frosted pill: one long capsule, the relic in a glass bubble at its end */
+      .v14 { width: 322px; min-height: 86px; grid-template-columns: 86px 1fr; border-radius: 48px; padding: 0; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 10px 24px rgba(0, 0, 0, 0.3); }
+      .v14 .well { height: 86px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.55), color-mix(in srgb, var(--rarity) 45%, transparent) 55%, rgba(20, 16, 34, 0.35)); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7); }
+      .v14 .words { padding: 8px 26px 9px 10px; }
+      .v14 .name { color: #fff; }
+      .v14 .kicker { color: var(--rarity); filter: brightness(1.3); }
+
+      /* A busier backdrop for the glass, so there is something behind it to blur. */
+      .stage.busy::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+        background:
+          radial-gradient(circle at 12% 78%, #ffe27a 0 9px, transparent 10px), radial-gradient(circle at 27% 60%, #ff6a3a 0 16px, transparent 17px),
+          radial-gradient(circle at 40% 86%, #3a2a5a 0 22px, transparent 23px), radial-gradient(circle at 8% 52%, #f6ecd6 0 6px, transparent 7px),
+          radial-gradient(circle at 34% 72%, #58b0ff 0 11px, transparent 12px), radial-gradient(circle at 20% 92%, #2a1c12 0 26px, transparent 27px),
+          linear-gradient(115deg, transparent 0 22%, rgba(255, 240, 200, 0.5) 22% 23.2%, transparent 23.2%); }
+      .stage.busy .card { z-index: 2; }
+
+      @media (prefers-reduced-motion: reduce) { .go .card { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Relic cards, side by side</h1>
+      <p>Each strip is the bottom of the fight screen at a little over half size, with one design for the card that comes up when a relic is taken. The relic turns in all of them. Pick a relic to see how long names and descriptions sit, and tell me the number you want.</p>
+      <div class="bar">
+        <label>Relic <select id="relic"></select></label>
+        <button id="replay" type="button">Play them in again</button>
+        <span id="rarity"></span>
+      </div>
+    </header>
+    <main id="grid"></main>
+    <script type="module" src="/src/cards-main.ts"></script>
+  </body>
+</html>

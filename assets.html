@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>swordfestival · generated art</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px 32px 60px; background: #17141f; color: #f3ead7; font: 500 15px/1.5 "M PLUS Rounded 1c", "Segoe UI", system-ui, sans-serif; }
+      h1 { margin: 0 0 4px; font: 400 30px/1.15 "Dela Gothic One", "Arial Black", sans-serif; color: #e8b04a; }
+      h2 { margin: 44px 0 4px; font: 400 21px/1.2 "Dela Gothic One", "Arial Black", sans-serif; }
+      p { margin: 0; max-width: 72ch; color: #b9b0c6; }
+      a { color: #e8b04a; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-top: 18px; }
+      figure { margin: 0; padding: 14px; background: #221e2e; border-radius: 8px; display: flex; flex-direction: column; gap: 10px; }
+      .art { height: 208px; display: grid; place-items: center; border-radius: 5px;
+        background: repeating-conic-gradient(#2c2738 0% 25%, #332d41 0% 50%) 0 0 / 24px 24px; }
+      .art img { width: 192px; height: 192px; image-rendering: pixelated; }
+      .relics .art { height: 152px; }
+      .relics .art img { width: 128px; height: 128px; }
+      .none { color: #8f869e; font-weight: 700; }
+      figcaption b { display: block; font: 400 17px/1.25 "Dela Gothic One", "Arial Black", sans-serif; color: #f3ead7; }
+      figcaption small { display: block; font-size: 13px; color: #a79fb4; }
+      figcaption span { display: block; margin-top: 6px; font-size: 13.5px; line-height: 1.45; color: #cfc7da; }
+      .missing .art { background: #1c1926; }
+      #swords { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .pair small { display: block; margin-top: 5px; font-size: 12.5px; color: #a79fb4; text-align: center; }
+      .pair .art { height: 184px; }
+      .pair .art img { width: 168px; height: 168px; }
+    </style>
+  </head>
+  <body>
+    <h1>Generated art</h1>
+    <p id="count"></p>
+    <p><a href="/">The fights</a>, <a href="/poses.html?show=swords">the swords as 3D models</a>, <a href="/arts.html">art animations</a></p>
+    <h2>Swords</h2>
+    <p>Two generators, side by side. The left one is what the game uses now: each 3D sword is built from it, pixel for pixel.</p>
+    <div id="swords" class="grid"></div>
+    <h2>Relics</h2>
+    <p>Worn on the fighter's body in a fight. Those without a picture yet are shown as plain blocks in the game.</p>
+    <div id="relics" class="grid relics"></div>
+    <script type="module" src="/src/assets-main.ts"></script>
+  </body>
+</html>

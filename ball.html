@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>swordfestival · fight prototype</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        gap: 28px;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 16px;
+        background: #0b0a10;
+        color: #f3ead7;
+        font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+      }
+      #stage {
+        height: calc(100vh - 32px);
+        aspect-ratio: 9 / 16;
+        border-radius: 6px;
+        outline: 1px solid #2a2636;
+      }
+      aside { width: 440px; display: flex; flex-direction: column; gap: 14px; }
+      h1 { margin: 0; font: 700 22px Georgia, serif; color: #e8b04a; }
+      p { margin: 0; color: #a79fb4; }
+      label { display: flex; align-items: center; gap: 8px; color: #a79fb4; }
+      label > span { width: 52px; }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      input[type="number"], select, button {
+        font: inherit;
+        color: #f3ead7;
+        background: #1d1a28;
+        border: 1px solid #3a3548;
+        border-radius: 5px;
+        padding: 6px 10px;
+      }
+      input[type="number"] { width: 110px; }
+      select { flex: 1; min-width: 0; }
+      button { cursor: pointer; }
+      button:hover { border-color: #e8b04a; }
+      :focus-visible { outline: 2px solid #e8b04a; outline-offset: 1px; }
+      pre {
+        margin: 0;
+        padding: 10px 12px;
+        background: #14121c;
+        border: 1px solid #2a2636;
+        border-radius: 5px;
+        font: 12px/1.6 Consolas, "Cascadia Mono", monospace;
+        white-space: pre-wrap;
+      }
+      #log { min-height: 290px; color: #c9c1d6; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" width="1080" height="1920"></canvas>
+    <aside>
+      <h1>swordfestival</h1>
+      <p>Fight prototype. Same seed and swords always replay the same match.</p>
+      <label><span>Seed</span>
+        <input id="seed" type="number" min="0" step="1" />
+        <button id="prev" title="Left arrow">Prev</button>
+        <button id="next" title="Right arrow">Next</button>
+      </label>
+      <label><span>Left</span><select id="a"></select></label>
+      <label><span>Right</span><select id="b"></select></label>
+      <div class="row">
+        <button id="pause" title="Space">Pause</button>
+        <button id="restart" title="R">Restart</button>
+        <label>Speed
+          <select id="speed">
+            <option value="0.25">0.25×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <label><input id="autoplay" type="checkbox" checked /> Autoplay next seed</label>
+        <label>View
+          <select id="view">
+            <option value="3d">3D voxel</option>
+            <option value="2d">2D top-down</option>
+          </select>
+        </label>
+      </div>
+      <pre id="readout"></pre>
+      <pre id="log"></pre>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
