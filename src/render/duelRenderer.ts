@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { AirPass } from './airPass';
 import { Puffs } from './puffs';
 import { Sky } from './sky';
-import { crescentFx, starFx, streakFx } from './fxKit';
+import { TILE_TIME, bandColor, columnFx, crescentFx, starFx, streakFx, tileMaterial } from './fxKit';
 import { groundMaterial, groundStyle } from './ground';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { MatchRenderer3D } from './renderer3d';
@@ -20,7 +20,7 @@ import { POSE_KEYS, REST, applyPose, type Pose } from './pose';
 import { display, loadType, text } from './type';
 import { stageFor, type StageSpec } from './stage';
 import { Scenery } from './scenery';
-import { RULES, type Rule, AIR_CLASH, BAT_LEAD, DASH_LEAD, FOLLOW_CROUCH, FOLLOW_LEAP, FOLLOW_WATCH, CENTER, FLOURISH, FLOURISH_ULT, MAX_HP, RADIUS, type BlastKind, type Duel, type DuelEvent, type DuelFighter, type Pickup, type Side, type Zone } from '../sim/duel';
+import { RULES, type Rule, AIR_CLASH, AIR_DODGE_TIME, BAT_LEAD, DASH_LEAD, FOLLOW_CROUCH, FOLLOW_LEAP, FOLLOW_WATCH, CENTER, FLOURISH, FLOURISH_ULT, MAX_HP, RADIUS, type BlastKind, type Duel, type DuelEvent, type DuelFighter, type Pickup, type Side, type Zone } from '../sim/duel';
 import { kitFor, type Element } from '../sim/kits';
 import { SHAPES } from './swordShapes';
 import { buildRelicArt, buildSwordArt, hasSwordArt } from './swordArt';
@@ -479,6 +479,15 @@ const VERSUS = {
     }`,
 };
 
+// Turning a blow back on the ground. The fight is slowed to a crawl for the close-up, so these are short in fight time.
+const PARRY_HOLD = 0.035; // the catch is held this long
+const PARRY_POSE = 0.3; // and the shove is over by here
+/** The catch: square on, knees bent, the sword a bar across the body in both hands. */
+const PARRY_CATCH: Partial<Pose> = { lean: -0.12, twist: 0, armR: 1.5, elbowR: 0.5, wrist: 0, wristX: 1.5, armL: 1.5, elbowL: 0.5, legL: 0.35, legR: 0.35, legLx: 0.5, legRx: 0.5, kneeL: 0.55, kneeR: 0.55, bodyY: -14, head: 0.1 };
+/** The shove: weight thrown forward off the back foot, the sword arm driven out and across, the free arm flung back. */
+const PARRY_SHOVE: Partial<Pose> = { lean: 0.42, twist: 0.9, armR: 1.55, elbowR: 0.1, wrist: 0.5, wristX: 0.5, armL: -0.7, elbowL: 0.3, legL: 0.9, kneeL: 0.9, legR: -0.6, kneeR: 0.2, bodyY: -12, head: 0.2 };
+/** Arts whose sword points at the target: aimed into the air, the arm follows. */
+const AIMED = new Set<Element>(['fire', 'stone', 'mark', 'tether', 'boomerang', 'flurry', 'beam', 'log']);
 const NEWER = new Set<Element>(['counter', 'install', 'rekka', 'reflect', 'trap', 'mark', 'summon', 'tether', 'boomerang', 'field', 'flurry', 'beam']);
 type ArtPose = { gather: Partial<Pose>; strike: Partial<Pose> };
 /** The pose for every kind of art. The newer kinds have their own below. */
@@ -701,6 +710,8 @@ const PETAL = 0xff9ac8;
 /** A colour for each modifier, for the motes that stream off a sword that holds it. */
 /** The colour a relic's name is written in, by how rare it is. */
 const RARITY_COLOUR = { common: 0xd5dbe3, rare: 0x58b0ff, epic: 0xc77dff, legendary: 0xffa62b } as const;
+const MOD_WAVE_HOP = 0.15; // seconds one letter of a relic's name takes to hop when the relic goes off
+const MOD_WAVE_LAG = 0.018; // and how long after the letter before it
 const rarityColour = (id: string): number => (id in MODS ? RARITY_COLOUR[rarityOf(id as ModId)] : CREAM);
 const MOD_COLOUR: Record<string, number> = {
   twin: 0xfff2a8, homing: 0xff7ad8, ricochet: 0x9affc8, wide: 0xffc04a, quickdraw: 0xffffff, spellblade: 0xb48aff,
@@ -1037,6 +1048,8 @@ interface Rig {
   flash: number;
   stride: number; // run-cycle phase, advanced by distance covered so feet never slide
   ghostT: number;
+  /** Fight seconds since this fighter turned a blow back on their feet; large when they have not lately. */
+  parryT: number;
   /** The shake of a hit: real seconds it has run, how long it lasts, and how far it throws them at first. */
   shakeT: number;
   shakeLen: number;
@@ -1229,6 +1242,8 @@ export class DuelRenderer extends MatchRenderer3D {
   });
   private lag = [MAX_HP, MAX_HP]; // HP as the bar shows it: trails the real value after a hit
   private lagHold = [0, 0];
+  /** Where the art close-up is looking, eased so a blink is swung to and not cut to. */
+  private readonly artAt = new THREE.Vector3();
   private catchUp = 0; // 1 just after the low shot ends, fading out: lets the steady camera pull back quickly
   private readonly hemi: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
@@ -1241,6 +1256,8 @@ export class DuelRenderer extends MatchRenderer3D {
   /** Two lights that flare where blows land and die away at once. */
   private readonly flares = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 1300, 1));
   private flareNext = 0;
+  /** How much light a hit throws on the ground here: far less on sand and snow, which have no room to get brighter. */
+  private flareGain = 1;
   private readonly cutAim = new THREE.Vector3();
   private readonly cutA = new THREE.Vector3();
   private readonly cutB = new THREE.Vector3();
@@ -1510,6 +1527,11 @@ export class DuelRenderer extends MatchRenderer3D {
     this.stageCaption = spec.caption;
     // Impacts are made of the place: dust the colour of its ground, lumps of its ground and
     // ring torn up, and whatever lies on it thrown into the air.
+    {
+      const g = this.tmpColor.setHex(spec.ground[0]);
+      const lum = 0.2126 * g.r + 0.7152 * g.g + 0.0722 * g.b; // linear
+      this.flareGain = clamp(1.15 - lum * 1.9, 0.2, 1);
+    }
     this.dustColor = this.tmpColor.setHex(spec.ground[0]).lerp(new THREE.Color(0xffffff), 0.45).getHex();
     this.kicked = spec.kick;
     this.earth = [spec.ring[0], spec.ring[1], spec.ground[1], spec.stones[0], this.tmpColor.setHex(spec.ground[1]).multiplyScalar(0.7).getHex()];
@@ -1783,6 +1805,8 @@ export class DuelRenderer extends MatchRenderer3D {
   private zoneT = 0;
   private readonly pickupViz = new Map<number, { g: THREE.Group; orb: THREE.Object3D; mats: THREE.Material[]; kind: Pickup['kind']; age: number }>();
   private repaintMods: () => void = () => {};
+  /** Relics that have just gone off, by side: seconds since. Their names ripple in the row under the fighter. */
+  private modFired: Record<string, number>[] = [{}, {}];
   // What a fighter has just picked up, spelled out under their list for a moment before it
   // fades and leaves only the name in the list.
   private notice: ({ where: 'mod' | 'art' | 'own'; title: string; text: string; color: number } | null)[] = [null, null];
@@ -1816,6 +1840,9 @@ export class DuelRenderer extends MatchRenderer3D {
   private cineK = 0;
   private readonly tiltAt = new THREE.Vector2(0.5, 0.53);
   private readonly tiltAlong = new THREE.Vector2(0.966, -0.258);
+  /** How far open the soft, dark edges are, and whether they are closing to come back at a new slant. */
+  private tiltOpen = 1;
+  private tiltShut = false;
   private readonly artShot = { focus: new THREE.Vector3(), dist: 0, elev: 0, yaw: 0 };
   /** Materials made see-through so they do not hide the fighter in a cut-in, with what they were before. */
   private readonly ghosted = new Map<THREE.Material, { transparent: boolean; opacity: number; depthWrite: boolean }>();
@@ -1848,6 +1875,7 @@ export class DuelRenderer extends MatchRenderer3D {
     this.artQuick = false;
     this.noticeT = [0, 0];
     this.notice = [null, null];
+    this.modFired = [{}, {}];
     for (const card of this.cards) {
       card.t = CARD_HOLD;
       card.label.mesh.visible = card.spin.visible = false;
@@ -1998,7 +2026,7 @@ export class DuelRenderer extends MatchRenderer3D {
       const w = full - EDGE * 2;
       ctx.save();
       ctx.translate(EDGE, 0);
-      type Bit = { text: string; color: number; alpha: number; font: string; width: number; gap: number; chip?: boolean };
+      type Bit = { text: string; color: number; alpha: number; font: string; width: number; gap: number; chip?: boolean; fired?: number };
       const ART = display(28);
       const NAME = text(24, 700);
       const SAY = text(22, 500);
@@ -2032,7 +2060,10 @@ export class DuelRenderer extends MatchRenderer3D {
         // The modifier just picked up is held back from the row while it is being described.
         const mods = note?.where === 'mod' ? d.mods[i].slice(0, -1) : d.mods[i];
         // Each relic's name is written in the colour of its rarity.
-        for (const id of mods) bit(MODS[id].name, rarityColour(id), NAME);
+        for (const id of mods) {
+          bit(MODS[id].name, rarityColour(id), NAME);
+          if (this.modFired[i][id] !== undefined) row[row.length - 1].fired = this.modFired[i][id];
+        }
         breakRow();
         if (note) {
           // Always on a line of its own: the name, then what it does. A modifier's name
@@ -2063,6 +2094,19 @@ export class DuelRenderer extends MatchRenderer3D {
               ctx.strokeStyle = css(INK);
               ctx.fillStyle = css(b.color);
               ctx.fillText(b.text, x + 12, y + 1);
+            } else if (b.fired !== undefined) {
+              // Gone off: the letters hop one after another, left to right, each flashing white at the top.
+              ctx.lineWidth = 6;
+              let lx = x;
+              let n = 0;
+              for (const ch of b.text) {
+                const up = Math.sin(Math.PI * clamp((b.fired - n * MOD_WAVE_LAG) / MOD_WAVE_HOP, 0, 1));
+                ctx.strokeText(ch, lx, y - 12 * up);
+                ctx.fillStyle = css(new THREE.Color(b.color).lerp(new THREE.Color(0xffffff), up * 0.75).getHex());
+                ctx.fillText(ch, lx, y - 12 * up);
+                lx += ctx.measureText(ch).width;
+                n++;
+              }
             } else {
               ctx.lineWidth = b.font === ART ? 8 : 6;
               ctx.strokeText(b.text, x, y);
@@ -2224,7 +2268,7 @@ export class DuelRenderer extends MatchRenderer3D {
       parts, root, body, upper, head, armR, armL, wrist, legL, legR, blade, bladeMat, tip, mid, eyes,
       glow, halo, trail, trailMat, trailPts, trailInit: false, trailGain: 0.3,
       pose: { ...REST },
-      face: null, color, flash: 0, stride: 0, ghostT: 0, shakeT: 0, shakeLen: 0, shakeAmp: 0, dustT: 0, auraT: 0, px: 0, pz: 0, speed: 0,
+      face: null, color, flash: 0, stride: 0, ghostT: 0, parryT: 9, shakeT: 0, shakeLen: 0, shakeAmp: 0, dustT: 0, auraT: 0, px: 0, pz: 0, speed: 0,
       mark, tether, path, pathPts: new Float32Array(PATH_N * 2), pathT: 0, pathInit: false, tag,
       brows, mouth, tails, tailAnchor,
       mood, browY,
@@ -2612,17 +2656,23 @@ export class DuelRenderer extends MatchRenderer3D {
       case 'blink': {
         // Gone from one place, there in another: an afterimage, a streak between, a splash on arrival.
         const color = d.kits[e.fighter].color;
+        const z0 = CHEST + (e.z0 ?? 0);
+        const z1 = CHEST + (e.z1 ?? 0); // it may be to somewhere in the air
+        // Gone and somewhere else: the steady camera goes after them at once instead of drifting over.
+        this.catchUp = Math.max(this.catchUp, 1.2);
+        // In the close-up, a blink to the opponent's side makes it a shot of the two of them.
+        if (this.artOn && e.fighter === this.artBy) this.artDuo = true;
         this.ghost(this.rigs[e.fighter], 0.8);
-        this.streak(e.x0, e.y0, CHEST, e.x1, e.y1, CHEST, color, 46);
-        this.star(e.x1, e.y1, CHEST, 240, CREAM);
-        this.burst(e.x0, e.y0, CHEST, 10, color, 420);
-        this.burst(e.x1, e.y1, CHEST, 10, color, 420);
+        this.streak(e.x0, e.y0, z0, e.x1, e.y1, z1, color, 46);
+        this.star(e.x1, e.y1, z1, 240, CREAM);
+        this.burst(e.x0, e.y0, z0, 10, color, 420);
+        this.burst(e.x1, e.y1, z1, 10, color, 420);
         break;
       }
       case 'zone': {
         const color = d.kits[e.fighter].color; // the trail or the patch is made of whatever the sword's art is
         // A field covers the whole clearing, so it is only a wash; a trap is small and plain to see.
-        const mats = [this.warnMat(color, e.kind === 'fire' ? 0.3 : e.kind === 'field' ? 0.09 : e.kind === 'trap' ? 0.4 : 0.2), this.warnMat(e.kind === 'fire' ? 0xffd24a : CREAM, 0.85)];
+        const mats = [this.warnMat(bandColor(color, 'body').getHex(), e.kind === 'fire' ? 0.5 : e.kind === 'field' ? 0.12 : e.kind === 'trap' ? 0.45 : 0.4, e.kind === 'fire' ? 1 : e.kind === 'trap' ? 0.4 : 0), this.warnMat(e.kind === 'fire' ? 0xffd24a : e.kind === 'trap' ? CREAM : color, 0.9)];
         const g = new THREE.Group();
         const disc = new THREE.Mesh(this.discGeo, mats[0]);
         const rim = new THREE.Mesh(this.rimGeo, mats[1]);
@@ -2648,6 +2698,7 @@ export class DuelRenderer extends MatchRenderer3D {
         break;
       }
       case 'mod': {
+        if (d.mods[e.fighter].includes(e.mod as ModId)) this.modFired[e.fighter][e.mod] = 0;
         // A sword modifier going off: name it where it happened.
         const color = col(e.fighter);
         if (e.mod === 'ricochet') {
@@ -2886,21 +2937,35 @@ export class DuelRenderer extends MatchRenderer3D {
       case 'beam': {
         // The beam itself: a bar of light down the lane, white at the core, shaking while it burns.
         const color = d.kits[e.fighter].color;
-        for (const [wide, tall, tintWhite, gain] of [[e.half * 2, 110, 0.25, 1.1], [e.half * 0.9, 70, 1, 1.4]] as const) {
-          const mat = this.hdr(color, gain, tintWhite);
-          const bar = new THREE.Mesh(this.bitGeo, mat);
-          bar.position.set(e.x - HALF + Math.cos(e.ang) * (e.len / 2 + 60), CHEST, HALF - e.y - Math.sin(e.ang) * (e.len / 2 + 60));
-          bar.rotation.y = e.ang;
-          this.addFx(bar, e.dur + 0.18, false, (k) => {
-            const live = k < e.dur / (e.dur + 0.18);
-            const pulse = live ? 1 + Math.sin(this.wall * 70) * 0.12 : Math.max(0.02, 1 - (k - e.dur / (e.dur + 0.18)) * 6);
-            bar.scale.set(e.len, tall * pulse, wide * pulse);
-            mat.opacity = live ? 1 : pulse;
-          }, () => mat.dispose());
+        const pitch = e.pitch ?? 0;
+        // Two crossed ribbons down the lane in the three bands: dark edges, the art's colour, a white-hot
+        // middle. It shudders while it burns, then is eaten away from the end it was fired from.
+        {
+          const fx = streakFx(this.soft(color));
+          const geo = new THREE.PlaneGeometry(1, 1);
+          const flat = new THREE.Mesh(geo, fx.mat);
+          flat.rotation.x = -Math.PI / 2;
+          const g = new THREE.Group();
+          g.add(flat, new THREE.Mesh(geo, fx.mat));
+          const run = (e.len / 2 + 60) * Math.cos(pitch);
+          g.position.set(e.x - HALF + Math.cos(e.ang) * run, CHEST + (e.len / 2 + 60) * Math.sin(pitch), HALF - e.y - Math.sin(e.ang) * run);
+          g.rotation.y = e.ang;
+          g.rotation.z = pitch; // tilted up at whoever it was aimed at
+          const tail = 0.3;
+          this.addFx(g, e.dur + tail, false, (k) => {
+            const t = k * (e.dur + tail);
+            const live = t < e.dur;
+            const pulse = live ? 1 + Math.sin(this.wall * 70) * 0.1 : 1 - 0.5 * ((t - e.dur) / tail);
+            g.scale.set(e.len, 120 * pulse, e.half * 2.3 * pulse);
+            fx.at(live ? Math.min(0.1, t) : 0.1 + 0.9 * ((t - e.dur) / tail));
+          }, () => {
+            geo.dispose();
+            fx.mat.dispose();
+          });
         }
         this.star(e.x, e.y, CHEST, 700, CREAM);
         this.ring(e.x, e.y, color, 420);
-        for (let k = 1; k <= 6; k++) this.burst(e.x + Math.cos(e.ang) * k * 280, e.y + Math.sin(e.ang) * k * 280, 60, 14, color, 800);
+        for (let k = 1; k <= 6; k++) this.burst(e.x + Math.cos(e.ang) * k * 280 * Math.cos(pitch), e.y + Math.sin(e.ang) * k * 280 * Math.cos(pitch), 60 + k * 280 * Math.sin(pitch), 14, color, 800);
         this.shake = Math.max(this.shake, 40);
         this.flash = Math.max(this.flash, 0.4);
         this.kick = Math.max(this.kick, 0.1);
@@ -2910,12 +2975,13 @@ export class DuelRenderer extends MatchRenderer3D {
       case 'tether': {
         // The line: taut and bright if it caught, slack and fading if it did not.
         const color = d.kits[e.fighter].color;
-        this.streak(e.x0, e.y0, CHEST, e.x1, e.y1, CHEST, color, e.hit ? 34 : 18);
-        this.streak(e.x0, e.y0, CHEST, e.x1, e.y1, CHEST, CREAM, e.hit ? 12 : 6);
+        const top = CHEST + (e.z1 ?? 0); // the line goes up to them if that is where they are
+        this.streak(e.x0, e.y0, CHEST, e.x1, e.y1, top, color, e.hit ? 34 : 18);
+        this.streak(e.x0, e.y0, CHEST, e.x1, e.y1, top, CREAM, e.hit ? 12 : 6);
         if (e.hit) {
-          this.callout('HOOKED!', e.x1, e.y1, color, 0.8, 220);
-          this.star(e.x1, e.y1, CHEST, 300, CREAM);
-          this.ring(e.x1, e.y1, color, 220);
+          this.callout('HOOKED!', e.x1, e.y1, color, 0.8, 220 + (e.z1 ?? 0));
+          this.star(e.x1, e.y1, top, 300, CREAM);
+          this.ring(e.x1, e.y1, color, 220, top > CHEST + 60 ? top : 3);
         }
         break;
       }
@@ -3028,8 +3094,14 @@ export class DuelRenderer extends MatchRenderer3D {
           else this.moment(e.fighter, 'Parry', who.name, who.color, `Turns back ${what}. ${from.name} is stunned and takes ${e.damage.toFixed(0)} of it.`, 0.7);
           this.streak(e.x, e.y, CHEST, d.fighters[e.attacker].x, d.fighters[e.attacker].y, CHEST, CREAM, 40);
         }
+        if (!e.air && !e.flight) {
+          // The catch is a pose of its own, and it is there on the frame the blades meet, not eased into.
+          const rig = this.rigs[e.fighter];
+          rig.parryT = 0;
+          Object.assign(rig.pose, REST, PARRY_CATCH);
+        }
         this.callout('PARRY!', e.x, e.y, CREAM, 1);
-        this.star(e.x, e.y, CHEST, 460, 0xffffff);
+        this.star(e.x, e.y, CHEST, 300, col(e.fighter));
         this.ring(e.x, e.y, CREAM, 300, CHEST);
         this.burst(e.x, e.y, CHEST, 18, CREAM, 700);
         this.shake = Math.max(this.shake, 18);
@@ -3257,17 +3329,46 @@ case 'rule': {
       }
       case 'aoe': {
         const color = e.kind === 'burst' ? col(e.fighter) : d.kits[e.fighter].color;
-        this.blastShape(e.kind, e.x, e.y, e.r, color);
-        this.ring(e.x, e.y, CREAM, e.r);
-        this.ring(e.x, e.y, color, e.r * 0.7);
-        this.star(e.x, e.y, 40, 520, CREAM);
-        this.burst(e.x, e.y, 30, 30, color, 820);
-        this.debris(e.x, e.y, 16, 560);
-        this.crater(e.x, e.y, 150, 1, 1.4);
-        this.dust(e.x, e.y, 8);
+        // One blast gets the lot. When they come in a volley, each one after the first throws up
+        // less earth and dust, so the fighters are never buried under it.
+        const crowd = 1 / (1 + this.blastHeat * 3);
+        this.blastHeat += 1;
+        const high = e.z ?? 0;
+        if (e.air) {
+          // Carried into the air by whoever set it off: all of it happens up there, and nothing touches the ground.
+          if (crowd > 0.3) this.ring(e.x, e.y, color, e.r, high + CHEST);
+          this.star(e.x, e.y, high + CHEST, 520, CREAM);
+          this.burst(e.x, e.y, high + CHEST, Math.round(36 * crowd), color, 820);
+        } else {
+          this.blastShape(e.kind, e.x, e.y, e.r, color, crowd, high);
+          if (crowd > 0.3) this.ring(e.x, e.y, color, e.r);
+          this.star(e.x, e.y, 40, 520, CREAM);
+          this.burst(e.x, e.y, 30, Math.round(30 * crowd), color, 820);
+          this.debris(e.x, e.y, Math.round(12 * crowd), 560);
+          if (crowd > 0.6) this.crater(e.x, e.y, 150, 1, 1.4);
+          this.dust(e.x, e.y, Math.round(8 * crowd));
+          if (high > 60) {
+            // It reached up and caught someone: the burst is where they were.
+            this.ring(e.x, e.y, color, e.r * 0.7, high + CHEST);
+            this.star(e.x, e.y, high + CHEST, 420, CREAM);
+            this.burst(e.x, e.y, high + CHEST, Math.round(24 * crowd), color, 700);
+          }
+        }
         this.shake = Math.max(this.shake, 26);
         this.kick = Math.max(this.kick, 0.08);
         this.flash = Math.max(this.flash, 0.22);
+        break;
+      }
+      case 'airdodge': {
+        // Gone from where the blow lands: a copy left hanging there, a flash, and a streak off to the side.
+        const who = d.swords[e.fighter];
+        this.ghost(this.rigs[e.fighter], 0.95);
+        this.star(e.x, e.y, e.z + CHEST, 300, CREAM);
+        this.streak(e.x, e.y, e.z + CHEST, e.x + Math.cos(e.ang) * 260, e.y + Math.sin(e.ang) * 260, e.z + CHEST, col(e.fighter), 30);
+        this.callout('AIR DODGE', e.x, e.y, col(e.fighter), 0.7, e.z + 140);
+        this.moment(e.fighter, 'Air Dodge', who.name, who.color, `Slips sideways out of the string in mid-air. ${d.swords[e.attacker].name} cuts through nothing.`, 1.0, 0.32);
+        // On the one who got out, alone: close, at their height, for the length of the tuck and turn.
+        if (this.artBy === e.fighter && this.artWait > 0) this.artDuo = false;
         break;
       }
       case 'dodge': {
@@ -3557,13 +3658,15 @@ case 'rule': {
     const fl = this.flares[this.flareNext++ % this.flares.length];
     fl.position.set(simX - HALF, y + 70, HALF - simY);
     fl.color.setHex(color).lerp(new THREE.Color(0xffffff), 0.35);
-    fl.intensity = Math.max(fl.intensity, 520 * clamp(size / 400, 0.35, 1.8));
+    fl.intensity = Math.max(fl.intensity, 520 * this.flareGain * clamp(size / 400, 0.35, 1.8));
     // The hit: a stepped four-pointed star in the colour of whoever struck, square to the lens.
     const fx = starFx(color === CREAM ? this.hitColor : color, this.rng.next() < 0.5 ? 0 : 0.4);
     const s = new THREE.Mesh(this.starGeo, fx.mat);
     s.position.set(simX - HALF, y, HALF - simY);
     s.renderOrder = 9;
-    this.addFx(s, 0.2, false, (k) => {
+    // On the wall clock: it plays through the freeze on a hit and is gone in a fifth of a second, and
+    // a slowed close-up cannot hold it over the fighters.
+    this.addFx(s, 0.2, true, (k) => {
       s.quaternion.copy(this.camera.quaternion);
       s.scale.setScalar(size * 0.62);
       fx.at(k);
@@ -3670,6 +3773,8 @@ case 'rule': {
     }
   }
 
+  /** How many blasts have gone off lately; it runs down by itself. */
+  private blastHeat = 0;
   private shared = new Map<number, THREE.MeshBasicMaterial>();
   /** A glowing material that is kept and reused, for small permanent bits. */
   private hdrShared(color: number): THREE.MeshBasicMaterial {
@@ -3683,36 +3788,37 @@ case 'rule': {
   }
 
   /** What makes one kind of blast look unlike another: a pillar of light, a bolt, a column of water. */
-  private blastShape(kind: BlastKind, x: number, y: number, r: number, color: number): void {
+  private blastShape(kind: BlastKind, x: number, y: number, r: number, color: number, crowd = 1, high = 0): void {
     const wx = x - HALF;
     const wz = HALF - y;
-    const column = (radius: number, height: number, life: number, grow: boolean, white: number) => {
-      const geo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true).translate(0, 0.5, 0);
-      const mat = this.hdr(color, 1.1, white);
-      mat.side = THREE.DoubleSide;
-      const m = new THREE.Mesh(geo, mat);
+    // One banded pillar: hot down the middle, the art's colour, dark at the sides. It is there at once
+    // (a pillar from the sky) or shoots up in a few frames (out of the ground), then comes apart in blocks.
+    const column = (radius: number, height: number, life: number, grow: boolean) => {
+      const geo = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0);
+      const fx = columnFx(this.soft(color), Math.max(6, Math.round(height / 42)));
+      const m = new THREE.Mesh(geo, fx.mat);
       m.position.set(wx, 0, wz);
       this.addFx(m, life, false, (k) => {
-        const w = radius * (grow ? 0.6 + 0.4 * k : 1 - 0.7 * k);
-        m.scale.set(w, height * (grow ? Math.min(1, k * 4) : 1), w);
-        mat.opacity = 1 - k;
+        const w = radius * (grow ? 0.7 + 0.3 * Math.min(1, k * 5) : 1 - 0.45 * k);
+        m.scale.set(w, height, w);
+        fx.rise(grow ? Math.min(1, 0.15 + k * 6) : 1);
+        fx.at(k);
       }, () => {
         geo.dispose();
-        mat.dispose();
+        fx.mat.dispose();
       });
     };
     switch (kind) {
       case 'moon':
         // A pillar of light from the sky.
-        column(r * 0.6, 2200, 0.45, false, 0.6);
-        column(r * 0.25, 2200, 0.6, false, 1);
+        column(r * 0.5, 2200, 0.55, false);
         this.star(x, y, 30, r * 2.4, 0xffffff);
         this.flash = Math.max(this.flash, 0.2);
         break;
       case 'thunder': {
         // A jagged bolt, sky to ground, drawn twice.
         for (let b = 0; b < 2; b++) {
-          const mat = this.hdr(b ? 0xffffff : color, 1.4, b ? 1 : 0.5);
+          const mat = this.band(color, b ? 'hot' : 'body');
           const g = new THREE.Group();
           let px = this.rng.range(-200, 200);
           let pz = this.rng.range(-200, 200);
@@ -3727,7 +3833,8 @@ case 'rule': {
             const c = new THREE.Vector3(nx, y1, nz);
             const seg = new THREE.Mesh(this.bitGeo, mat);
             seg.position.copy(a).add(c).multiplyScalar(0.5);
-            seg.scale.set(b ? 12 : 30, a.distanceTo(c), b ? 12 : 30);
+            seg.scale.set(b ? 14 : 38, a.distanceTo(c), b ? 14 : 38);
+            seg.renderOrder = b;
             seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.clone().sub(a).normalize());
             g.add(seg);
             px = nx;
@@ -3739,7 +3846,7 @@ case 'rule': {
             g.visible = k < 0.15 || k > 0.25; // one flicker
           }, () => mat.dispose());
         }
-        this.ring(x, y, 0xffffff, r * 2.6);
+        this.ring(x, y, color, r * 2.6);
         this.burst(x, y, 40, 40, color, 1100);
         this.flash = Math.max(this.flash, 0.4);
         this.shake = Math.max(this.shake, 34);
@@ -3747,22 +3854,25 @@ case 'rule': {
       }
       case 'geyser':
         // A column of water bursting up out of the ground.
-        column(r * 0.45, 620, 0.55, true, 0.5);
-        column(r * 0.2, 820, 0.7, true, 0.9);
-        this.burst(x, y, 60, 50, color, 1000);
-        this.burst(x, y, 200, 30, 0xe8fbff, 700);
+        // In a volley each column is slimmer and shorter, so a line of them is a row of spouts and not a wall.
+        column(r * (0.24 + 0.14 * crowd), Math.max(460 + 240 * crowd, high + 300), 0.45 + 0.15 * crowd, true);
+        this.burst(x, y, 60, Math.round(50 * crowd), color, 1000);
+        this.burst(x, y, 200, Math.round(30 * crowd), 0xe8fbff, 700);
         break;
       case 'ember':
-        this.ring(x, y, 0xffd24a, r * 2.4);
-        this.burst(x, y, 60, 60, FIRE, 1000);
-        this.burst(x, y, 60, 30, 0xffd24a, 700);
+        if (high > 60) column(r * 0.22, high + 200, 0.4, true); // a tongue of it goes up after whoever is overhead
+        if (crowd > 0.5) this.ring(x, y, 0xffd24a, r * 2.4);
+        this.burst(x, y, 60, Math.round(60 * crowd), FIRE, 1000);
+        this.burst(x, y, 60, Math.round(30 * crowd), 0xffd24a, 700);
         this.star(x, y, 60, r * 2, 0xffd24a);
         break;
       case 'bloom':
+        if (high > 60) column(r * 0.2, high + 200, 0.4, true);
         this.burst(x, y, 40, 50, LEAF, 800);
         this.burst(x, y, 60, 40, PETAL, 900);
         break;
       case 'burst':
+        if (high > 60) column(r * 0.2, high + 200, 0.35, true);
         break;
     }
   }
@@ -3880,7 +3990,7 @@ case 'rule': {
       const fade = Math.min(1, z.left / 0.5, (z.dur - z.left) / 0.2);
       v.g.scale.setScalar(0.6 + 0.4 * Math.min(1, (z.dur - z.left) / 0.2));
       v.g.visible = fade > 0.02;
-      if (v.kind === 'fire') v.mats[0].opacity = fade * (0.26 + Math.sin(this.clock * 30 + z.id) * 0.08);
+      if (v.kind === 'fire') v.mats[0].opacity = fade * 0.5;
       if (!tick) continue;
       const a = this.rng.range(0, Math.PI * 2);
       const rr = Math.sqrt(this.rng.next()) * z.r;
@@ -3934,20 +4044,28 @@ case 'rule': {
       if (!g) continue;
       const u = g.userData;
       g.visible = true;
-      g.position.set(w.x - HALF, CHEST - 10, HALF - w.y);
+      g.position.set(w.x - HALF, CHEST - 10 + w.z, HALF - w.y);
       g.rotation.y = Math.atan2(w.dy, w.dx);
+      // Aimed into the air it flies nose-up, and comes back level when it does.
+      if (dt > 0) {
+        const climb = u.lz === undefined ? 0 : Math.atan2(w.z - u.lz, Math.max(1, w.speed * dt));
+        u.pitch = (u.pitch ?? 0) + (climb - (u.pitch ?? 0)) * Math.min(1, dt * 14);
+        u.lz = w.z;
+      }
+      g.rotation.z = u.pitch ?? 0;
       u.age += dt;
       g.scale.setScalar(Math.min(1, 0.4 + u.age * 8) * (1 + Math.sin(u.age * 60) * 0.05) * (w.half / 110));
       // Leave a fading ribbon and torn-up grass behind it.
       u.trailT -= dt;
       if (dt > 0 && u.trailT <= 0) {
         u.trailT = 0.03;
-        if (!Number.isNaN(u.lx)) this.streak(u.lx, u.ly, -30, w.x, w.y, -30, u.color, 60);
+        if (!Number.isNaN(u.lx)) this.streak(u.lx, u.ly, -30 + (u.tz ?? 0), w.x, w.y, -30 + w.z, u.color, 60);
         u.lx = w.x;
         u.ly = w.y;
-        if (u.kind === 'fire') this.burst(w.x, w.y, 40, 5, this.rng.next() < 0.5 ? u.color : CREAM, 380);
-        else if (u.kind === 'blade') this.burst(w.x, w.y, CHEST, 1, u.color, 160);
-        else {
+        u.tz = w.z;
+        if (u.kind === 'fire') this.burst(w.x, w.y, 40 + w.z, 5, this.rng.next() < 0.5 ? u.color : CREAM, 380);
+        else if (u.kind === 'blade') this.burst(w.x, w.y, CHEST + w.z, 1, u.color, 160);
+        else if (w.z < 80) {
           this.burst(w.x, w.y, 10, 2, this.kicked[0], 260);
           if (this.rng.next() < 0.5) this.dust(w.x, w.y, 1);
         }
@@ -4229,8 +4347,14 @@ case 'rule': {
     }
   }
 
-  private warnMat(color: number, opacity: number): THREE.MeshBasicMaterial {
-    return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false });
+  /** A mark on the ground. The fills are a flickering mosaic of ground squares; outlines are solid. */
+  private warnMat(color: number, opacity: number, heat = 0): THREE.MeshBasicMaterial {
+    return tileMaterial(color, opacity, opacity < 0.6 ? 0.55 : 0, heat);
+  }
+
+  /** A flat, unlit colour from the three bands every effect is drawn in. */
+  private band(color: number, which: 'hot' | 'body' | 'deep'): THREE.MeshBasicMaterial {
+    return new THREE.MeshBasicMaterial({ color: bandColor(this.soft(color), which), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
   }
 
   /**
@@ -4414,7 +4538,7 @@ case 'rule': {
       const life = this.rng.range(0.55, 0.95);
       // Thrown outward hard and stopped by the air: it gets most of the way in the first instant, then hangs.
       const out = (this.rng.range(60, 150) * 2.2) / (1 - Math.exp(-2.2 * life));
-      this.puffs.emit(simX - HALF + Math.cos(a) * r, this.rng.range(16, 30), HALF - simY + Math.sin(a) * r, Math.cos(a) * out, this.rng.range(40, 110), Math.sin(a) * out, life, size * 0.45, size * 1.15, this.dustColor, 0.8, this.rng.next());
+      this.puffs.emit(simX - HALF + Math.cos(a) * r, this.rng.range(16, 30), HALF - simY + Math.sin(a) * r, Math.cos(a) * out, this.rng.range(40, 110), Math.sin(a) * out, life, size * 0.45, size * 1.15, this.dustColor, 0.55, this.rng.next());
     }
   }
 
@@ -4750,6 +4874,13 @@ case 'rule': {
     };
     const flat = { lean: -Math.PI / 2, armR: 0.4, wrist: 0.3, armL: 0.4, legL: 0.1, legR: -0.1, bodyY: 14 - rig.hip };
 
+    // A blow just turned back: the catch, sword across the body in both hands, then the shove
+    // that throws its owner off. It gives way the moment the riposte starts.
+    if (f.state === 'run' && rig.parryT < PARRY_POSE) {
+      Object.assign(p, rig.parryT < PARRY_HOLD ? PARRY_CATCH : PARRY_SHOVE);
+      return { p, rate: rig.parryT < PARRY_HOLD ? 60 : 34 };
+    }
+
     switch (f.state) {
       case 'run': {
         // The run cycle is driven by ground covered, so stride length always matches speed.
@@ -4875,6 +5006,16 @@ case 'rule': {
         else if (NEWER.has(el)) Object.assign(p, REST, ART_POSES[el].strike); // these hold the pose they struck // arms out; the body itself is turned below
         else Object.assign(p, raised);
         rate = 45;
+        // Aimed into the air: the sword arm comes up to where they are and the body leans back under it.
+        if (AIMED.has(el) && (f.t < f.dur || !f.resolved || el === 'beam' || el === 'flurry')) {
+          const o = d.fighters[1 - i];
+          const gap = Math.sqrt((o.x - f.x) ** 2 + (o.y - f.y) ** 2);
+          const up = el === 'beam' ? f.rt.pitch ?? 0 : clamp(Math.atan2(o.z - f.z, Math.max(120, gap)), 0, 1.2);
+          if (up > 0.12) {
+            p.armR = Math.min(3.0, (p.armR ?? 0) + up * (p.armR !== undefined && p.armR > 0.8 ? 0.9 : 1.6));
+            p.lean = (p.lean ?? 0) - up * 0.45;
+          }
+        }
         break;
       }
       case 'throw':
@@ -5037,6 +5178,13 @@ case 'rule': {
         rate = 60;
         break;
       case 'fall':
+        if (f.rt.adT > 0) {
+          // The air dodge: tucked tight, one quick turn over.
+          const q = 1 - f.rt.adT / AIR_DODGE_TIME;
+          Object.assign(p, { lean: smooth(q) * Math.PI * 2, twist: 0, armR: 1.9, wrist: 1.0, armL: 1.9, legL: 1.5, kneeL: 1.4, legR: 1.3, kneeR: 1.5, bodyY: 0 });
+          rate = 1000;
+          break;
+        }
         if (f.rt.carryX || f.rt.carryY) {
           // After the midair followup: the cut carried all the way through, body turned over it
           // and legs trailing, opening out again as the ground comes up.
@@ -5205,6 +5353,7 @@ case 'rule': {
       if (rig.face === null) rig.face = want;
       else rig.face += wrap(want - rig.face) * Math.min(1, dt * (f.state === 'run' ? 16 : 26));
 
+      rig.parryT += dt;
       const { p: target, rate } = this.poseFor(d, i, f, rig, victory);
       const cur = rig.pose;
       if (Math.abs(target.lean + Math.PI / 2) < 0.01 && cur.lean < -3) cur.lean = -Math.PI / 2; // stop tumbling flat
@@ -5383,10 +5532,10 @@ case 'rule': {
             rig.ghostT = 0.028;
             this.ghost(rig, 0.5);
           }
-        } else if (lunging || f.state === 'dodge' || charging) {
+        } else if (lunging || f.state === 'dodge' || charging || (f.state === 'fall' && f.rt.adT > 0)) {
           rig.ghostT -= dt;
           if (rig.ghostT <= 0) {
-            const rolling = f.state === 'dodge'; // a roll is slower than a pass: fewer, fainter copies
+            const rolling = f.state === 'dodge' || f.state === 'fall'; // a roll is slower than a pass: fewer, fainter copies
             rig.ghostT = charging ? 0.07 : rolling ? 0.06 : 0.022;
             this.ghost(rig, charging ? 0.22 : rolling ? 0.28 : 0.55);
           }
@@ -5480,6 +5629,13 @@ case 'rule': {
     this.artKNow = artK;
     // A pickup's description: held, then faded out, which means repainting the card as it goes.
     for (const i of [0, 1]) {
+      let rippling = false;
+      for (const id of Object.keys(this.modFired[i])) {
+        rippling = true;
+        this.modFired[i][id] += real;
+        if (this.modFired[i][id] > MOD_WAVE_HOP + MOD_WAVE_LAG * 24) delete this.modFired[i][id];
+      }
+      if (rippling && this.noticeT[i] <= 0) this.repaintMods();
       if (this.noticeT[i] <= 0) continue;
       this.noticeT[i] = Math.max(0, this.noticeT[i] - real);
       this.repaintMods();
@@ -5488,7 +5644,7 @@ case 'rule': {
     this.updateDuelCamera(d, real);
     this.updateOverlay(real, over || this.ultCine > 0);
     // The whole-screen flash is a warm wash, and never a white-out.
-    this.flashMat.opacity = Math.min(0.42, this.flashMat.opacity);
+    this.flashMat.opacity = Math.min(0.1 + 0.14 * this.flareGain, this.flashMat.opacity); // light added to sand or snow has very little room
     this.render(real, d);
   }
 
@@ -6139,7 +6295,19 @@ case 'rule': {
       const age = this.artLen - this.artCine;
       const push = 1 - (1 - Math.min(1, age / this.artLen)) ** 2;
       const shot = this.artShot;
-      shot.focus.set(f.x - HALF, 112 + Math.max(0, f.z), HALF - f.y);
+      // The fighter may vanish and be somewhere else on the next frame. The lens does not jump
+      // with them: it swings across, fast, so each blink is followed and not cut to.
+      this.tmpV.set(f.x - HALF, 112 + Math.max(0, f.z), HALF - f.y);
+      if (age <= real * 1.5 || this.artAt.distanceTo(this.tmpV) < 60) this.artAt.copy(this.tmpV);
+      else this.artAt.lerp(this.tmpV, 1 - Math.exp(-16 * real));
+      shot.focus.copy(this.artAt);
+      // And the steady shot it goes back to is kept on where the two are now, not where they were when it cut in.
+      {
+        const o = d.fighters[1 - this.artBy];
+        const e = 1 - Math.exp(-5 * real);
+        this.artHold.focus.x += ((f.x + o.x) / 2 - HALF - this.artHold.focus.x) * e;
+        this.artHold.focus.z += (HALF - (f.y + o.y) / 2 - this.artHold.focus.z) * e;
+      }
       let wide = 0;
       const aloftY = (Math.max(0, f.z) + Math.max(0, d.fighters[1 - this.artBy].z)) / 2;
       if (this.artDuo) {
@@ -6147,7 +6315,10 @@ case 'rule': {
         const o = d.fighters[1 - this.artBy];
         const gap = Math.sqrt((o.x - f.x) ** 2 + (o.y - f.y) ** 2);
         if (gap < 700) {
-          shot.focus.set((f.x + o.x) / 2 - HALF, 112 + aloftY, HALF - (f.y + o.y) / 2);
+          this.tmpV.set((f.x + o.x) / 2 - HALF, 112 + aloftY, HALF - (f.y + o.y) / 2);
+          if (this.artAt.distanceTo(this.tmpV) < 60) this.artAt.copy(this.tmpV);
+          else this.artAt.lerp(this.tmpV, 1 - Math.exp(-16 * real));
+          shot.focus.copy(this.artAt);
           wide = gap * 0.55;
         }
       }
@@ -6443,6 +6614,8 @@ case 'rule': {
 
     this.kick *= Math.exp(-7 * real);
     this.shake *= Math.exp(-9 * real);
+    this.blastHeat *= Math.exp(-2.2 * real);
+    TILE_TIME.value = this.clock;
     const sx = this.shake > 0.3 ? this.rng.range(-1, 1) * this.shake : 0;
     const sy = this.shake > 0.3 ? this.rng.range(-1, 1) * this.shake : 0;
     const dd = this.camDist * (1 - this.kick);
@@ -6482,8 +6655,11 @@ case 'rule': {
     if (!cine && this.cineK < 0.01) this.cineK = 0;
     const amt = Math.max(this.artKNow, this.cineK * 0.9);
     const u = this.tiltPass.uniforms;
-    u.amt.value = amt;
     this.tiltPass.enabled = amt > 0.01;
+    if (amt <= 0.01) {
+      this.tiltOpen = 1;
+      this.tiltShut = false;
+    }
     if (amt > 0.01) {
       this.camera.updateMatrixWorld();
       const uv = (f: DuelFighter, out: THREE.Vector3) => {
@@ -6523,11 +6699,31 @@ case 'rule': {
       }
       // Eased, so the band slides to its place; set outright when the effect is only just starting.
       const e = amt < 0.06 ? 1 : 1 - Math.exp(-10 * real);
+      // The band is a line, so either end names it: take the one nearer where it is now.
+      if (dx * this.tiltAlong.x + dy * this.tiltAlong.y < 0) {
+        dx = -dx;
+        dy = -dy;
+      }
+      // The slant is never seen turning. When it has to change by more than a little, the soft
+      // edges close up fast, the band takes its new slant while nothing shows, and they open again.
+      const off = Math.abs(dx * this.tiltAlong.y - dy * this.tiltAlong.x); // sine of the angle between them
+      if (e < 1 && off > 0.2) this.tiltShut = true;
+      if (this.tiltShut) {
+        this.tiltOpen *= Math.exp(-34 * real);
+        if (this.tiltOpen < 0.05) {
+          this.tiltShut = false;
+          this.tiltAlong.set(dx, dy);
+          this.tiltAt.set(ax, ay);
+        }
+      } else {
+        this.tiltOpen += (1 - this.tiltOpen) * (1 - Math.exp(-14 * real));
+        this.tiltAlong.x += (dx - this.tiltAlong.x) * e;
+        this.tiltAlong.y += (dy - this.tiltAlong.y) * e;
+      }
       this.tiltAt.x += (ax - this.tiltAt.x) * e;
       this.tiltAt.y += (ay - this.tiltAt.y) * e;
-      this.tiltAlong.x += (dx - this.tiltAlong.x) * e;
-      this.tiltAlong.y += (dy - this.tiltAlong.y) * e;
       this.tiltAlong.normalize();
+      u.amt.value = amt * this.tiltOpen;
       (u.at.value as THREE.Vector2).copy(this.tiltAt);
       (u.along.value as THREE.Vector2).copy(this.tiltAlong);
       u.band.value = half;

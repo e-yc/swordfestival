@@ -56,13 +56,18 @@ let pausedAt = false;
 // Looking at one effect. ?at=12.4 starts the fight a moment before that time instead of at the
 // beginning, and ?loop=2 plays that many seconds from there over and over. The Moment menu sets
 // both from a list of where every kind of effect first happens (npm run vfx-index).
-const LEAD = 0.7; // seconds of fight shown before the moment
+const LEAD = params.has('lead') ? Number(params.get('lead')) : 0.7; // seconds of fight shown before the moment
+// ?sheet=12 lays that many frames of the moment side by side, ?every=0.1 seconds apart, to judge an effect's whole life at a glance.
+const sheetN = params.has('sheet') ? Number(params.get('sheet')) || 12 : 0;
+const sheetEvery = params.has('every') ? Number(params.get('every')) : 0.1;
+let sheeting = false;
 let jumpAt = params.has('at') ? Number(params.get('at')) : -1;
 let loopFor = params.has('loop') ? Number(params.get('loop')) : 0;
 let stepOnce = 0; // fight seconds to advance while paused: one press of the full stop key
 
 const renderer = new DuelRenderer(canvas);
 if (params.has('nointro')) renderer.introCard = false; // ?nointro skips the versus card
+if (params.get('closeup') === '0') renderer.closeUps = false; // ?closeup=0 keeps the steady camera through an art
 if (params.has('introat')) renderer.introHold = Number(params.get('introat')); // ?introat=1.2 holds it that far in
 const audio = new DuelAudio();
 // Sound needs a click or a key press first: the browser allows none before that.
@@ -217,6 +222,8 @@ function describe(e: DuelEvent): string | null {
       return `${t}  ${name(e.fighter)} tries to parry, too slow`;
     case 'evade':
       return `${t}  ${name(e.fighter)} rolls through ${e.damage.toFixed(1)} damage${e.big ? ' (perfect dodge)' : ''}`;
+    case 'airdodge':
+      return `${t}  ${name(e.fighter)} air dodges out of it`;
     case 'dodge':
       return `${t}  ${name(e.fighter)} dodges`;
     case 'clash':
@@ -334,7 +341,62 @@ function frame(now: number): void {
 time   ${t.toFixed(1)}s   orbs on stage ${duel.pickups.length}\n${row(0)}\n${row(1)}`;
   logEl.textContent = logLines.slice(-14).join('\n');
 
-  requestAnimationFrame(frame);
+  if (!sheeting) requestAnimationFrame(frame);
+}
+
+/**
+ * Play the next stretch frame by frame, at once, and lay frames from it out in a grid over the page:
+ * one just after each thing that happens, and one every so often when nothing does.
+ */
+function contactSheet(): void {
+  const cols = 5;
+  const tw = 432;
+  const CROP = [0.08, 0.7];
+  const th = Math.round((tw * canvas.height * CROP[1]) / canvas.width);
+  const sheet = document.createElement('canvas');
+  sheet.width = cols * tw;
+  sheet.height = th * Math.ceil(sheetN / cols);
+  sheet.style.cssText = 'position:absolute;left:0;top:0;width:100vw;z-index:99;background:#000';
+  const ctx = sheet.getContext('2d')!;
+  ctx.font = '700 24px sans-serif';
+  const loud = new Set(['hit', 'aoe', 'beam', 'zone', 'blink', 'wave', 'bolt', 'tether', 'smash', 'wave_end', 'pass', 'sig']);
+  sheeting = true;
+  if (paused) togglePause();
+  let n = 0;
+  let due = 2; // frames until the next picture
+  let quiet = 0; // frames since the last one
+  let why = 'start';
+  for (let k = 0; k < 60 * 8 && n < sheetN; k++) {
+    const was = cursor;
+    frame(last + 1000 / 60);
+    quiet++;
+    for (let c = was; c < cursor; c++) {
+      const e = duel.events[c];
+      if (loud.has(e.type) && due < 0 && quiet > 3) {
+        due = 4;
+        why = e.type;
+      }
+    }
+    if (due < 0 && quiet >= Math.round(sheetEvery * 60)) {
+      due = 0;
+      why = '';
+    }
+    if (due-- !== 0) continue;
+    const x = (n % cols) * tw;
+    const y = Math.floor(n / cols) * th;
+    ctx.drawImage(canvas, 0, canvas.height * CROP[0], canvas.width, canvas.height * CROP[1], x, y, tw, th);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x, y, 170, 30);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`${duel.time.toFixed(2)} ${why}`, x + 6, y + 23);
+    n++;
+    quiet = 0;
+  }
+  sheeting = false;
+  togglePause();
+  last = performance.now();
+  document.body.append(sheet);
+  document.title = 'sheet ready';
 }
 
 function setSeed(n: number): void {
@@ -423,4 +485,8 @@ addEventListener('keydown', (e) => {
 void Promise.all([loadSwordArt(ROSTER.map((s) => s.id)), loadRelicArt(RELIC_IDS)]).then(() => {
   start();
   requestAnimationFrame(frame);
+  if (sheetN > 0) {
+    togglePause();
+    setTimeout(contactSheet, 3500); // once the place has finished building
+  }
 });

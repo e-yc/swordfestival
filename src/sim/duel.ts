@@ -212,6 +212,12 @@ const MIDAIR_DOWN = 350; // driven down as well as away
 // Any launch at all may be followed the same way, if whoever is on the ground is free to and
 // there is air enough left under them: a quicker gathering, the same leap, the same blow.
 const P_CHASE = 0.25;
+const IDLE_MAX = 0.9; // longest a fighter will stand under someone in the air with nothing to do, in seconds
+const IDLE_HIGH = 140; // how high they must still be, when the leap arrives, to go up after them
+const IDLE_REACH = 560; // and how near
+const LEAPS_MAX = 2; // times anyone is gone up after before they are next on their feet, however it comes about
+const LEAP_FADE = 0.72; // what each leap after the first is worth, of the one before
+const LEAP_WISE = 0.2; // added to the chance of dodging a leap in the air, for every one already taken
 const CHASE_WATCH = 0.02;
 const CHASE_CROUCH = 0.2;
 // A sword that throws something may shoot them out of the air instead: a short aim that
@@ -298,6 +304,21 @@ const ENERGY_HIT = 1.8; // for landing a hit
 const ENERGY_BLOW = 1; // for taking one // per second; hits add more
 const DIVE_SPEED = 900;
 const DIVE_MAX = 1.7; // seconds under before it must surface
+// Arts and ultimates aimed into the air.
+const AIR_ANSWER: [number, number] = [600, 950]; // how fast the one who answered in the air is carried along the swing: spiking down, and across
+const PROWL_SPEED = 190; // the slow walk round someone who is down, while waiting to punish them
+const WALL_SCATTER = 0.42; // radians either way that a bounce off the treeline is turned
+const WAVE_CLIMB = 1700; // how fast an aimed wave gains or loses height, units/s
+const AIR_LEVEL = 170; // how near in height something aimed has to be to connect
+const SNAP_FLOURISH = 0.14; // the flourish when there is no time for one: the target is in the air
+const SNAP_WIND = 0.6; // and that much of the usual wind-up
+const P_AIR_ART = 0.6; // chance to aim a ready art at someone who has just been sent flying
+const CARRY = 0.55; // how much of the way they were already moving goes into where an art sends them
+const CARRY_MAX = 2300;
+const AIR_NUDGE = 200; // a light cut from an art, taken in the air: along the cut, and up a little
+const AIR_POP = 300;
+/** Arts that can be aimed at someone in the air, and roughly how long each takes to reach them once let go. */
+const AIR_ARTS: Partial<Record<Element, number>> = { fire: 0.3, water: 0, moon: 0.3, thunder: 0.6, stone: 0.4, dive: 0.5, spin: 0.3, rekka: 0, mark: 0, tether: 0, boomerang: 0.3, flurry: 0.1, beam: 0, log: 0 };
 const SIG_WEIGHT = 5; // how strongly a sword prefers its art when it is ready
 const SIG_WINDUP: Record<Element, number> = { fire: 0.7, water: 0.35, moon: 0.5, bloom: 0.45, thunder: 0.35, stone: 0.2, dive: 0.3, log: 0.5, spin: 0.3,
   counter: 0.15, install: 0.4, rekka: 0.2, reflect: 0.15, trap: 0.3, mark: 0.3, summon: 0.4, tether: 0.25,
@@ -354,6 +375,12 @@ const P_TOSS = 0.4; // how often a grab ends in a toss straight up, to be follow
 // Each cut already taken in the chain makes it likelier.
 export const AIR_CLASH = 0.26; // blades locked, the two held apart
 const AIR_HOLD = AIR_CLASH + 0.16; // then the sword comes up, and down // the catch, the turn and the wind-up, hanging in the air, before the release
+const P_AIR_DODGE = 0.14; // chance, at each hit taken in the air, to dodge it: once per time in the air
+const AIR_DODGE_GROW = 0.07; // more for every hit already taken in this string
+const AIR_DODGE_SPEED = 780; // how fast it carries them sideways
+const AIR_DODGE_SAFE = 0.42; // seconds nothing can touch them
+export const AIR_DODGE_TIME = 0.34; // seconds the tuck and turn lasts
+const AIR_DODGE_LAG = 0.3; // seconds stuck on landing, open to anything
 const AIR_BREAK = 0.03;
 const AIR_BREAK_GROW = 0.04;
 const DODGE_IFRAME = 0.22; // the untouchable start of a roll; after it, a roll can be hit
@@ -441,6 +468,10 @@ export interface Wave {
   drop: number;
   /** A thrown sword on its way out: it turns round and comes back. */
   back: boolean;
+  /** Height off the ground. Only a wave from an art or an ultimate leaves it: those are aimed at whoever they are after. */
+  z: number;
+  /** Thrown by an art or an ultimate. */
+  art: boolean;
 }
 
 /** A patch of ground that does something to whoever stands in it. */
@@ -497,6 +528,8 @@ interface Pulse {
   kind: BlastKind;
   move: 'blast' | 'ground' | 'launcher';
   aftershock: boolean;
+  /** Set off by an art or an ultimate: it reaches whoever is over it, however high. */
+  art: boolean;
 }
 
 export interface DuelFighter {
@@ -665,13 +698,14 @@ export type DuelEvent =
   /** A fighter commits to an opening move. */
   | { type: 'move'; step: number; fighter: Side; move: Plan | 'ult' }
   /** A sword begins its signature art. */
-  | { type: 'sig'; step: number; fighter: Side; name: string; tier: Tier; element: Element; ult: boolean }
-  | { type: 'blink'; step: number; fighter: Side; x0: number; y0: number; x1: number; y1: number }
+  /** `air` when it is aimed up at someone off the ground. */
+  | { type: 'sig'; step: number; fighter: Side; name: string; tier: Tier; element: Element; ult: boolean; air?: boolean }
+  | { type: 'blink'; step: number; fighter: Side; x0: number; y0: number; x1: number; y1: number; z0?: number; z1?: number }
   | { type: 'zone'; step: number; fighter: Side; id: number; kind: Zone['kind']; x: number; y: number; r: number }
   /** A line thrown at the opponent; `hit` if it caught them and is hauling them in. */
-  | { type: 'tether'; step: number; fighter: Side; x0: number; y0: number; x1: number; y1: number; hit: boolean }
-  /** A beam, fired after a long wind-up: a lane `half` wide either side, burning for `dur` seconds. */
-  | { type: 'beam'; step: number; fighter: Side; x: number; y: number; ang: number; len: number; half: number; dur: number }
+  | { type: 'tether'; step: number; fighter: Side; x0: number; y0: number; x1: number; y1: number; hit: boolean; z1?: number }
+  /** A beam, fired after a long wind-up: a lane `half` wide either side, burning for `dur` seconds. `pitch` is how far it is tilted up. */
+  | { type: 'beam'; step: number; fighter: Side; x: number; y: number; ang: number; len: number; half: number; dur: number; pitch?: number }
   /** A fighter takes an orb: a modifier (named) or healing. */
   | { type: 'pickup'; step: number; fighter: Side; id: number; kind: Pickup['kind']; x: number; y: number; mod: ModId | null; heal: number; pop: boolean }
   | { type: 'feint'; step: number; fighter: Side; x: number; y: number; bit: boolean }
@@ -698,7 +732,8 @@ export type DuelEvent =
   /** A sword modifier did something worth pointing at. */
   | { type: 'mod'; step: number; fighter: Side; mod: ModId; x: number; y: number }
   | { type: 'wave_end'; step: number; id: number; x: number; y: number; hit: boolean }
-  | { type: 'aoe'; step: number; fighter: Side; x: number; y: number; r: number; kind: BlastKind }
+  /** `z` is how high it reached to catch someone, when it was aimed off the ground. */
+  | { type: 'aoe'; step: number; fighter: Side; x: number; y: number; r: number; kind: BlastKind; z?: number; air?: boolean }
   | { type: 'pass'; step: number; fighter: Side; ult: boolean; n: number; x0: number; y0: number; x1: number; y1: number; z0: number; z1: number }
   | { type: 'hit'; step: number; attacker: Side; kind: AttackKind; n: number; damage: number; hp: number; x: number; y: number; z: number; move: Move; launch: boolean; chain: number; tx: number; ty: number; flat?: boolean }
   /** A parry: `fighter` turned back `attacker`'s attack and sent `damage` of it home. */
@@ -719,6 +754,7 @@ export type DuelEvent =
   /** An attack passed through a roll's untouchable instant. `big` when it would have hurt. */
   | { type: 'evade'; step: number; fighter: Side; attacker: Side; damage: number; x: number; y: number; big: boolean }
   | { type: 'dodge'; step: number; fighter: Side; wake: boolean }
+  | { type: 'airdodge'; step: number; fighter: Side; attacker: Side; x: number; y: number; z: number; ang: number }
   | { type: 'clash'; step: number; x: number; y: number }
   | { type: 'ult_start'; step: number; fighter: Side }
   | { type: 'last_stand'; step: number; fighter: Side }
@@ -728,6 +764,11 @@ export type DuelEvent =
   | { type: 'death'; step: number; fighter: Side; winner: Side; cause: 'hp' | 'timeout' };
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+/** How far a fighter's n-th bounce off the treeline is turned: scattered, but the same every time it is asked. */
+const wallKick = (seed: number, n: number) => {
+  const q = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453;
+  return ((q - Math.floor(q)) * 2 - 1) * WALL_SCATTER;
+};
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Duel {
@@ -736,6 +777,10 @@ export class Duel {
   readonly waves: Wave[] = [];
   /** Set while a wave's hit is being applied, so it is not offered a second parry. */
   private waveHit = false;
+  /** True while an art or an ultimate is doing something: what it hits can be in the air, and keeps its momentum. */
+  private casting = false;
+  /** True while a blast its owner carried into the air is landing: that can be caught like a cut. */
+  private carried = false;
   readonly zones: Zone[] = [];
   readonly pickups: Pickup[] = [];
   /** Each sword's modifiers, and how far it has woken. Both grow during the fight. */
@@ -943,8 +988,9 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
           f.rt.skeet = 1;
           f.rt.skeetCd = SKEET_EVERY;
           this.events.push({ type: 'skeet', step: this.stepCount, fighter: me, x0: f.x, y0: f.y, x1: o.x, y1: o.y, z1: o.z, hit: false, aim: true });
-        } else if (free && zAt > 70 && this.rng.next() < P_CHASE) {
+        } else if (free && zAt > 70 && (o.rt.upped || 0) < LEAPS_MAX && this.rng.next() < P_CHASE) {
           o.rt.loft = 1;
+          o.rt.upped = (o.rt.upped || 0) + 1;
           o.rt.loose = 0;
           o.otg = false;
           this.enter(f, 'follow', 0);
@@ -1061,6 +1107,7 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
 
     switch (f.state) {
       case 'run': {
+        if (f.z <= 0) f.rt.airDodged = f.rt.adLag = 0; // on their feet again: the air dodge is theirs to use once more
         // A slammed opponent within reach, and the nerve to go on: the combo continues.
         if (f.extendT > 0) {
           f.extendT -= DT;
@@ -1081,6 +1128,22 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
           return;
         }
 
+        // In the air and the art or the ultimate ready: perhaps aim it up at them. Settled once a flight.
+        if (this.aloft(o) && f.z <= 0 && this.winner === null) {
+          if (!o.rt.aired) {
+            o.rt.aired = 1;
+            const kit = this.kits[i];
+            const can = kit.art[0] !== '' && f.cdSig <= 0.3;
+            const ultOk = can && f.ultMeter >= 100;
+            const artOk = can && f.meter >= kit.cost && AIR_ARTS[kit.element] !== undefined;
+            f.rt.airArt = (ultOk || artOk) && this.rng.next() < P_AIR_ART ? (ultOk && (!artOk || this.rng.next() < 0.5) ? 2 : 1) : 0;
+          }
+          if (f.rt.airArt && this.airCast(i, dist, f.rt.airArt === 2)) {
+            f.rt.airArt = 0;
+            f.follow = 'done';
+            return;
+          }
+        } else f.rt.airArt = 0;
         // Popped up by something that was not a cut of this fighter's (a blast, a trap): get
         // under them or go up after them, whichever, but do not leave them to fall.
         if (o.state === 'air' && f.z <= 0 && dist < 700 && f.extendT <= 0 && this.winner === null) {
@@ -1109,6 +1172,26 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
         let fetch: Pickup | undefined;
         let standoff = 430;
         let closing = false;
+        // While they are still in flight, go to where they are going to come down, not to
+        // where they are: chasing the flight itself means running back and forth under it.
+        let tx = ux;
+        let ty = uy;
+        let td = dist;
+        if (oppDown) {
+          // Bouncing and open to be hit: that is met where they are about to be, not where they will stop.
+          const open = o.state === 'launched' && !!o.rt.loose;
+          // Still high with a long way to fall, and a leap left to spend: run to meet them, not to
+          // the far spot where they will finally come down.
+          const soon = CHASE_WATCH + CHASE_CROUCH + FOLLOW_LEAP + 0.4;
+          const meet = !open && o.state === 'launched' && o.z > 0 && !o.rt.loft && (o.rt.upped || 0) < LEAPS_MAX &&
+            o.z + o.vz * soon - 0.5 * GRAVITY * soon * soon > IDLE_HIGH && this.wakeIn(o) > IDLE_MAX + 0.6;
+          const [lx, ly] = open || meet ? this.lead(o, 0.3) : o.z > 0 && (o.state === 'launched' || o.state === 'spiked') ? this.landing(o) : [o.x, o.y];
+          const ldx = lx - f.x;
+          const ldy = ly - f.y;
+          td = Math.sqrt(ldx * ldx + ldy * ldy) || 1;
+          tx = ldx / td;
+          ty = ldy / td;
+        }
         if (oppDown) {
           f.intent = 'circle';
           f.tempo = Math.max(f.tempo, 0.25);
@@ -1121,6 +1204,11 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
           } else f.rt.punish = 0;
           const eta = this.wakeIn(o);
           if (f.follow === null) f.follow = this.chooseFollow(i, dist, eta, true);
+          // What was planned is done and they are still down or still in the air: plan the next thing, once.
+          if (f.follow === 'done' && !f.rt.again && eta > 0.7 && o.state !== 'getup') {
+            f.rt.again = 1;
+            f.follow = this.chooseFollow(i, dist, eta, false);
+          }
           if (f.follow === 'orb') {
             const orb = this.pickups.find((q) => q.id === f.followOrb);
             if (orb && this.inTime(f, o, orb, eta)) fetch = orb;
@@ -1165,6 +1253,11 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
               standoff = 320;
               closing = true;
               const wind = (ult ? (f.rt.ultN > 0 ? FLOURISH_ULT_AGAIN : FLOURISH_ULT) : f.rt.artN > 0 ? FLOURISH_AGAIN : FLOURISH) + SIG_WINDUP[this.kits[i].element];
+              // Still in the air with a long wait ahead: aim it up at them now instead of standing by for the landing.
+              if (eta - wind > IDLE_MAX && this.aloft(o) && f.z <= 0 && this.winner === null && this.airCast(i, dist, ult)) {
+                f.follow = 'done';
+                return;
+              }
               if (eta <= wind) {
                 if (ult ? this.ultReady(i, dist) : this.sigReady(i, dist)) {
                   f.follow = 'done';
@@ -1179,6 +1272,30 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
             default:
               break;
           }
+          // Under someone who is still a long way up, with nothing to do until they are down and up
+          // again: nobody stands about for that. Go up and get them, once a knockdown.
+          if (!loose && !fetch && o.state === 'launched' && o.z > 0 && !o.rt.loft && (o.rt.upped || 0) < LEAPS_MAX && f.z <= 0 && this.winner === null && dist < IDLE_REACH) {
+            const lift = CHASE_WATCH + CHASE_CROUCH + FOLLOW_LEAP;
+            const zAt = o.z + o.vz * lift - 0.5 * GRAVITY * lift * lift;
+            const wind =
+              f.follow === 'heavy' ? this.heavyWind(i, f.rt.followLv || 1)
+              : f.follow === 'throw' ? THROW_WINDUP
+              : f.follow === 'sig' || f.follow === 'ult' ? FLOURISH + SIG_WINDUP[this.kits[i].element]
+              : 0;
+            const busy = f.follow === 'done' && !!this.wanted(i, dist);
+            if (zAt > IDLE_HIGH && eta - wind > IDLE_MAX && !busy) {
+              o.rt.upped = (o.rt.upped || 0) + 1;
+              o.rt.loft = 1;
+              o.rt.loose = 0;
+              o.otg = false;
+              f.follow = 'done';
+              this.enter(f, 'follow', 0);
+              f.combo = 1;
+              f.rt.fw = CHASE_WATCH;
+              f.rt.fc = CHASE_CROUCH;
+              return;
+            }
+          }
           if (loose) {
             // Get to where they are coming down, whatever else was planned.
             standoff = Math.min(standoff, 240);
@@ -1186,7 +1303,7 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
           }
         } else {
           f.follow = null;
-          f.rt.punish = 0;
+          f.rt.punish = f.rt.again = 0;
         }
         f.tempo -= DT;
         if (f.intent === 'circle' && f.tempo <= 0 && !oppDown) {
@@ -1207,21 +1324,28 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
           wx = ux;
           wy = uy;
         } else {
-          const radial = clamp((dist - (oppDown ? standoff : this.style(i).orbit)) / 160, -1, 1) * 1.2;
+          // Waiting on someone who is down or coming down: close in to the distance wanted and then
+          // hold it. Only back away when they are about to land on top of you.
+          const slack = oppDown ? 220 : 0;
+          const want = oppDown ? standoff : this.style(i).orbit;
+          const radial = (td > want ? clamp((td - want) / 160, 0, 1) : clamp((td - (want - slack)) / 160, -1, 0)) * 1.2;
           // Closing on someone who is down is a run at them, not an orbit.
           const round = closing ? 0.25 : 1;
-          wx = -uy * f.strafe * round + ux * radial;
-          wy = ux * f.strafe * round + uy * radial;
+          wx = -ty * f.strafe * round + tx * radial;
+          wy = tx * f.strafe * round + ty * radial;
         }
         // Between exchanges, go and get what is lying on the stage.
-        const orb = f.intent === 'charge' ? undefined : oppDown ? fetch : this.wanted(i, dist);
+        // On the way in, one that is nearly on the line is taken in passing; with nothing left to do about someone who is down, any that is worth the walk.
+        const orb = f.intent === 'charge' ? this.onWay(i, dist) : oppDown ? fetch ?? (f.follow === 'done' && this.wakeIn(o) > 0.5 ? this.wanted(i, dist) : undefined) : this.wanted(i, dist);
         if (orb) {
           const px = orb.x - f.x;
           const py = orb.y - f.y;
           const pd = Math.sqrt(px * px + py * py) || 1;
           wx = wx * 0.3 + (px / pd) * 1.2;
           wy = wy * 0.3 + (py / pd) * 1.2;
-          f.tempo += DT * 0.5; // in less of a hurry to attack while fetching
+          // The next attack waits while it is fetched, if it is near enough to be worth waiting for; a detour mid-charge does not use up the charge.
+          if (f.intent === 'charge') f.chargeT -= DT * 0.8;
+          else f.tempo += pd < 700 ? DT : DT * 0.5;
         }
         // A sword with a grove planted keeps to it.
         const grove = f.intent === 'charge' ? undefined : this.zones.find((z) => z.owner === i && z.kind === 'grove');
@@ -1238,17 +1362,31 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
         const cy = f.y - CENTER;
         const r = Math.sqrt(cx * cx + cy * cy) || 1;
         const edge = clamp((r - (RADIUS - 190)) / 190, 0, 1);
-        if (edge > 0 && f.intent !== 'charge') {
+        // Not while closing on someone who came down against the trees: pushed back off the
+        // treeline, a runner would go in again, and out again.
+        // And while they are still in the air there is nothing to circle: go to where they will land and wait.
+        const inFlight = oppDown && o.z > 0 && (o.state === 'launched' || o.state === 'spiked');
+        const held = (closing || inFlight);
+        if (edge > 0 && f.intent !== 'charge' && !held) {
           wx = wx * (1 - edge) - (cx / r) * edge * 1.6;
           wy = wy * (1 - edge) - (cy / r) * edge * 1.6;
         }
 
+        // In place for what is planned: stand there and face them, instead of pacing round the spot.
+        const wait = held && !orb && td <= standoff && !(o.state === 'launched' && o.rt.loose);
+        if (wait) {
+          // Nobody stands and watches. In place, they prowl: a slow walk round the spot, always
+          // the same way, drifting back out to the distance wanted if they are inside it.
+          const out = clamp((td - standoff) / 120, -1, 0.4);
+          wx = -ty * f.strafe + tx * out;
+          wy = tx * f.strafe + ty * out;
+        }
         const charge = f.intent === 'charge';
         const maxTurn = (charge ? CHARGE_TURN : CIRCLE_TURN) * DT;
         const turn = clamp(wrap(Math.atan2(wy, wx) - f.heading), -maxTurn, maxTurn);
         f.heading += turn;
         f.turn = turn / DT;
-        const want = (charge ? CHARGE_SPEED * CHASE : orb ? (oppDown ? 560 : 500) : closing && dist > standoff + 60 ? CHARGE_SPEED : CIRCLE_SPEED) * (0.9 + 0.1 * this.speed(i)) * (f.chill > 0 ? 0.78 : 1) * (f.big > 0 ? 0.82 : 1) * this.relicPace(i);
+        const want = (wait ? PROWL_SPEED : charge ? CHARGE_SPEED * CHASE : orb ? (oppDown ? 560 : 500) : closing && td > standoff + 60 ? CHARGE_SPEED : CIRCLE_SPEED) * (0.9 + 0.1 * this.speed(i)) * (f.chill > 0 ? 0.78 : 1) * (f.big > 0 ? 0.82 : 1) * this.relicPace(i);
         f.speed += clamp(want - f.speed, -900 * DT, 1400 * DT);
         f.x += Math.cos(f.heading) * f.speed * DT;
         f.y += Math.sin(f.heading) * f.speed * DT;
@@ -1333,8 +1471,17 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
             }
             if (f.chainNext) this.nextLink(i);
             else if (f.z > 0) {
+              // The last cut of an air chain does not leave its owner hanging: they go on through it the
+              // way they were travelling. Down after a spike; out in an arc after one sent across.
+              const lx = f.x1 - f.x0;
+              const ly = f.y1 - f.y0;
+              const ll = Math.sqrt(lx * lx + ly * ly) || 1;
+              const flat = f.rt.wasFlat === 1;
+              const pace = clamp(ll / Math.max(0.05, f.travelTime), 300, flat ? 900 : 620);
               this.enter(f, 'fall', 0);
-              f.vz = -900; // dive after them
+              f.rt.carryX = (lx / ll) * pace;
+              f.rt.carryY = (ly / ll) * pace;
+              f.vz = flat ? 220 : -900; // dive after them, or ride the swing out
             } else {
               // Carry the momentum out the far side and curve back around.
               this.enter(f, 'run', 0);
@@ -1616,6 +1763,15 @@ if (f.rt.skeet) {
           // catcher swings the attacker round.
           const aloft = f.z > 0;
           f.speed = 0;
+          if (aloft) {
+            // Still drifting, slower all the time.
+            f.x += (f.rt.carryX || 0) * DT;
+            f.y += (f.rt.carryY || 0) * DT;
+            const fade = Math.exp(-1.6 * DT);
+            f.rt.carryX = (f.rt.carryX || 0) * fade;
+            f.rt.carryY = (f.rt.carryY || 0) * fade;
+            this.contain(f);
+          }
           const since = f.t - f.dur;
           const lift = clamp(since / 0.2, 0, 1);
           // In the air: a beat of stillness on the catch, then a giant swing, a full turn and
@@ -1637,6 +1793,10 @@ if (f.rt.skeet) {
           if (aloft) {
             // The answer to the cut that was stopped: a spike, driving its owner back down.
             this.land(i, j, 'pass', 6, 'spike', this.edge(i) * MOVE_DAMAGE.spike, Math.cos(a), Math.sin(a));
+            // The swing carries its owner with it: on through the line of the cut, down after them or across.
+            const flat = f.rt.wasFlat === 1;
+            f.rt.carryX = Math.cos(a) * (flat ? AIR_ANSWER[1] : AIR_ANSWER[0]) + (f.rt.carryX || 0) * 0.5;
+            f.rt.carryY = Math.sin(a) * (flat ? AIR_ANSWER[1] : AIR_ANSWER[0]) + (f.rt.carryY || 0) * 0.5;
           } else if (f.holdStrike) {
             // Held for it: the lightning, or the rocket, lands on them where they were kept.
             f.holdStrike = false;
@@ -1669,10 +1829,15 @@ if (f.rt.skeet) {
           }
           if (this.winner !== null) return;
         } else if (f.z > 0) {
-          // The spike is thrown: a moment's follow-through, then drop.
+          // The spike is thrown: a moment's follow-through, moving with the swing, then down. Not a slow
+          // drop from where they hung: they dive after a spike, and ride an across swing out in an arc.
+          f.x += (f.rt.carryX || 0) * DT;
+          f.y += (f.rt.carryY || 0) * DT;
+          this.contain(f);
           if (f.t >= f.dur + THROW_HOLD + 0.2) {
+            const flat = f.rt.wasFlat === 1;
             this.enter(f, 'fall', 0);
-            f.vz = 0;
+            f.vz = flat ? 260 : -700;
           }
         } else {
           f.speed *= Math.exp(-10 * DT);
@@ -1712,6 +1877,17 @@ if (f.rt.skeet) {
 
       case 'reel': {
         this.slide(f, i, 5);
+        if (f.z > 0) {
+          f.vz -= GRAVITY * DT;
+          f.z = Math.max(0, f.z + f.vz * DT);
+          if (f.z === 0) f.vz = 0;
+        }
+        if (f.t >= f.dur && f.z > 0) {
+          // Still off the ground when the stagger is over: drop the rest of the way.
+          this.enter(f, 'fall', 0);
+          f.rt.carryX = f.rt.carryY = 0;
+          break;
+        }
         if (f.t >= f.dur) {
           const v = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
           this.enter(f, 'run', 0);
@@ -1814,12 +1990,16 @@ if (f.rt.skeet) {
         const dash = homer && f.batDash;
         if (dash && f.travelling) {
           // Going through them: far enough, fast enough, to be level with them as the blow lands.
-          f.speed = (DASH_OFF + DASH_PAST * 0.3) / DASH_LEAD;
+          // As far as it actually set off from: near the treeline there is not room to stand the full distance back.
+          f.speed = (f.rt.dashGo || DASH_OFF + DASH_PAST * 0.3) / DASH_LEAD;
           f.heading = f.facing = Math.atan2(ay, ax);
           f.x += ax * f.speed * DT;
           f.y += ay * f.speed * DT;
         } else {
-          const off = dash ? DASH_OFF : homer ? 120 : 70;
+          // The dasher sets up on the far side of them from the middle. Against the treeline there is
+          // only so much ground behind them to stand on, and the run-up is as long as that allows.
+          const room = RADIUS - BODY_R - Math.sqrt((o.x - CENTER) ** 2 + (o.y - CENTER) ** 2);
+          const off = dash ? clamp(room - 10, 80, DASH_OFF) : homer ? Math.min(120, Math.max(60, room - 10)) : 70;
           const gx = o.x - ax * off - f.x;
           const gy = o.y - ay * off - f.y;
           const gd = Math.sqrt(gx * gx + gy * gy);
@@ -1838,6 +2018,7 @@ if (f.rt.skeet) {
         if (!f.travelling && o.vz < 0 && due <= (dash ? DASH_LEAD : BAT_LEAD)) {
           f.travelling = true;
           f.t = 0;
+          f.rt.dashGo = dist + DASH_PAST * 0.3;
           this.events.push({ type: 'swing', step: this.stepCount, fighter: i, n: f.combo });
         }
         if (o.vz < 0 && o.z <= strike) {
@@ -1916,8 +2097,10 @@ if (f.rt.skeet) {
             sy = Math.sin(f.heading);
             sl = 1;
           }
-          if (this.flightParry(i, j, 'pass', this.edge(i) * MOVE_DAMAGE.midair)) break;
-          this.land(i, j, 'pass', f.combo, 'midair', this.edge(i) * MOVE_DAMAGE.midair, sx / sl, sy / sl);
+          // The second time up is worth less than the first.
+          const worth = this.edge(i) * MOVE_DAMAGE.midair * LEAP_FADE ** Math.max(0, (o.rt.upped || 1) - 1);
+          if (this.flightParry(i, j, 'pass', worth)) break;
+          this.land(i, j, 'pass', f.combo, 'midair', worth, sx / sl, sy / sl);
           if ((f.state as FState) === 'follow') {
             // The leap does not stop at the blow: on up and through, then down in an arc.
             this.enter(f, 'fall', 0);
@@ -1951,6 +2134,14 @@ if (f.rt.skeet) {
         }
         if (f.z <= 0) {
           f.z = f.vz = 0;
+          if (f.rt.adLag) {
+            // Down off an air dodge: stuck where they land for a moment, and open.
+            f.rt.adLag = f.rt.carryX = f.rt.carryY = 0;
+            this.events.push({ type: 'land', step: this.stepCount, fighter: i, x: f.x, y: f.y, big: false, slam: false });
+            this.enter(f, 'reel', AIR_DODGE_LAG);
+            f.vx = f.vy = 0;
+            break;
+          }
           const window = f.extendT;
           this.enter(f, 'run', 0);
           f.speed = carried ? 460 : 240; // and lands running
@@ -1984,7 +2175,7 @@ if (f.rt.skeet) {
 
       case 'down': {
         if (f.t >= f.dur) {
-          f.rt.loose = f.rt.punished = f.rt.chased = f.rt.met = f.rt.tech = 0;
+          f.rt.loose = f.rt.punished = f.rt.chased = f.rt.met = f.rt.tech = f.rt.aired = f.rt.upped = 0;
           f.brace = WAKE_BRACE_T;
           if (this.rng.next() < P_WAKE_ROLL) {
             this.startDodge(i, ux, uy, true); // roll clear rather than stand where you fell
@@ -2146,9 +2337,18 @@ if (f.rt.skeet) {
 
   /** Move every wave; the first fighter it sweeps over is hit and the wave is spent. */
   private updateWaves(): void {
+    try {
+      this.runWaves();
+    } finally {
+      this.casting = false;
+    }
+  }
+
+  private runWaves(): void {
     for (let k = this.waves.length - 1; k >= 0; k--) {
       const w = this.waves[k];
       this.waveHit = false;
+      this.casting = w.art;
       const step = w.speed * DT;
       const j = (1 - w.owner) as Side;
       const o = this.fighters[j];
@@ -2163,7 +2363,9 @@ if (f.rt.skeet) {
       }
       const along = rx * w.dx + ry * w.dy;
       const across = Math.abs(rx * w.dy - ry * w.dx);
-      if (o.z < 140 && along > -40 && along < step + 40 && across < w.half + 20 && this.open(w.owner, j, this.edge(w.owner) * WAVE_DAMAGE * w.power)) {
+      // Aimed: it climbs to whoever it is after while they are in the air, and comes back down when they do.
+      if (w.art) w.z += clamp((this.aloft(o) ? o.z : 0) - w.z, -WAVE_CLIMB * DT, WAVE_CLIMB * DT);
+      if ((w.art ? Math.abs(o.z - w.z) < AIR_LEVEL : o.z < 140) && along > -40 && along < step + 40 && across < w.half + 20 && this.open(w.owner, j, this.edge(w.owner) * WAVE_DAMAGE * w.power)) {
         if (this.deflects(w, j)) continue;
         this.waveHit = true;
         if (w.move === 'nick') {
@@ -2197,7 +2399,7 @@ if (f.rt.skeet) {
         w.drop -= step;
         if (w.drop <= 0) {
           w.drop = 200;
-          this.addZone(w.owner, 'fire', w.x, w.y, 85, 2.5 + 0.5 * this.tiers[w.owner], this.tiers[w.owner]);
+          if (w.z < 90) this.addZone(w.owner, 'fire', w.x, w.y, 85, 2.5 + 0.5 * this.tiers[w.owner], this.tiers[w.owner]);
         }
       }
       const cx = w.x - CENTER;
@@ -2261,6 +2463,7 @@ if (f.rt.skeet) {
       bounces: bounce,
       turn: (o.turn ?? 0) + HOMING_TURN * this.has(i, 'homing'),
       kind: o.kind ?? 'slash', move: o.move ?? 'wave', boom: o.boom ?? false, drop: 120, back: o.back ?? false,
+      z: this.casting ? this.fighters[i].z : 0, art: this.casting,
     };
     this.waves.push(w);
     this.events.push({ type: 'wave', step: this.stepCount, fighter: i, id: w.id, x, y, dx: w.dx, dy: w.dy, half: w.half, kind: w.kind });
@@ -2274,14 +2477,39 @@ if (f.rt.skeet) {
     for (const p of this.pickups) {
       const d = Math.sqrt((p.x - f.x) ** 2 + (p.y - f.y) ** 2);
       const value =
-        p.kind === 'heal' ? (f.hp < 55 ? 3 : f.hp < 85 ? 1.4 : 0.2)
-        : 1.4;
+        p.kind === 'heal' ? (f.hp < 55 ? 3.4 : f.hp < 85 ? 2 : 0.3)
+        : 2;
       // Nearer is better. With the opponent close, the fight comes first: an orb has to be
       // almost underfoot to be worth turning away for, and the closer they are the more so.
       const pressed = oppDist < 280 ? 1.3 : oppDist < 520 ? 0.6 : 0;
       const score = (value * 900) / (d + 300) - pressed + (d < 170 ? 0.9 : 0);
       if (score > bestScore && score > 0.6) {
         bestScore = score;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * An orb worth swinging past on the way in at the opponent: one that adds little to the
+   * run, or is nearly underfoot. Not once the two are close enough for the charge to be read.
+   */
+  private onWay(i: Side, oppDist: number): Pickup | undefined {
+    const f = this.fighters[i];
+    const o = this.fighters[1 - i];
+    if (oppDist < 380) return undefined;
+    let best: Pickup | undefined;
+    let bestCost = Infinity;
+    for (const p of this.pickups) {
+      if (p.kind === 'heal' && f.hp >= 92) continue;
+      const d = Math.sqrt((p.x - f.x) ** 2 + (p.y - f.y) ** 2);
+      const on = Math.sqrt((p.x - o.x) ** 2 + (p.y - o.y) ** 2);
+      const extra = d + on - oppDist; // how much longer the run is by way of it
+      const allow = (p.kind === 'heal' ? (f.hp < 55 ? 520 : 340) : 380) + (d < 200 ? 200 : 0);
+      if (on < 150 || extra > allow) continue; // not out from under the opponent's feet
+      if (extra < bestCost) {
+        bestCost = extra;
         best = p;
       }
     }
@@ -2416,7 +2644,9 @@ if (f.rt.skeet) {
       if (f.fuse > 0 && f.state !== 'dead') {
         f.fuse -= DT;
         if (f.fuse <= 0) {
-          this.strike(j, f.x, f.y, 200, f.fusePow, 'ember', 'blast');
+          this.casting = true;
+          this.strike(j, f.x, f.y, 200, f.fusePow, 'ember', 'blast', f.z);
+          this.casting = false;
           if (this.winner !== null) return;
           if (--f.fuseN > 0) f.fuse = 0.7;
         }
@@ -2483,7 +2713,9 @@ if (f.rt.skeet) {
           const o = this.fighters[j];
           const ang = Math.atan2(o.y - f.y, o.x - f.x);
           const side = ang + (this.rng.next() < 0.5 ? 1.2 : -1.2);
+          this.casting = true;
           this.pushWave(i, f.x + Math.cos(side) * 90, f.y + Math.sin(side) * 90, ang, { kind: 'blade', power: 0.4, half: 48, speed: 1500, turn: 3, move: 'ground', left: 1600 });
+          this.casting = false;
         }
       }
     }
@@ -2556,15 +2788,20 @@ if (f.rt.skeet) {
   }
 
   /** A blast lands on a circle of ground, now. */
-  private strike(owner: Side, x: number, y: number, r: number, power: number, kind: BlastKind, move: 'blast' | 'ground' | 'launcher'): void {
+  private strike(owner: Side, x: number, y: number, r: number, power: number, kind: BlastKind, move: 'blast' | 'ground' | 'launcher', at?: number): void {
     const j = (1 - owner) as Side;
     const o = this.fighters[j];
     const dx = o.x - x;
     const dy = o.y - y;
     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-    this.events.push({ type: 'aoe', step: this.stepCount, fighter: owner, x, y, r, kind });
-    if (o.z < 150 && dist <= r && this.open(owner, j, this.edge(owner) * AOE_DAMAGE * power)) {
+    // From an art or an ultimate it reaches whoever is over it; one carried by its owner (`at`) has to be level with them.
+    const high = at !== undefined ? Math.abs(o.z - at) < AIR_LEVEL + 50 : this.casting || o.z < 150;
+    const z = at !== undefined ? at : this.casting && dist <= r && o.z > 60 && o.state !== 'dead' ? o.z : 0;
+    this.events.push({ type: 'aoe', step: this.stepCount, fighter: owner, x, y, r, kind, z, air: at !== undefined && at > 60 });
+    if (high && dist <= r && this.open(owner, j, this.edge(owner) * AOE_DAMAGE * power)) {
+      this.carried = at !== undefined && at > 20;
       this.land(owner, j, 'aoe', 0, move, this.edge(owner) * AOE_DAMAGE * power, dx / dist, dy / dist);
+      this.carried = false;
     }
   }
 
@@ -2572,7 +2809,19 @@ if (f.rt.skeet) {
   private later: { at: number; run: () => void }[] = [];
 
   private after(delay: number, run: () => void): void {
-    this.later.push({ at: this.stepCount + Math.round(delay / DT), run });
+    const art = this.casting;
+    this.later.push({
+      at: this.stepCount + Math.round(delay / DT),
+      run: () => {
+        const was = this.casting;
+        this.casting = art;
+        try {
+          run();
+        } finally {
+          this.casting = was;
+        }
+      },
+    });
   }
 
   private updateLater(): void {
@@ -2595,10 +2844,7 @@ if (f.rt.skeet) {
     const o = this.fighters[j];
     const TAU = Math.PI * 2;
     /** Where they will be in a moment, if they keep going the way they are. */
-    const ahead = (t: number): [number, number] => {
-      const run = o.state === 'run' ? o.speed * t : 0;
-      return [o.x + Math.cos(o.heading) * run, o.y + Math.sin(o.heading) * run];
-    };
+    const ahead = (t: number): [number, number] => this.lead(o, t);
     const [tx, ty] = ahead(0.3);
     const aim = Math.atan2(ty - f.y, tx - f.x);
     /** A blast at a spot: its ring shows after `delay`, and it lands `warn` later. */
@@ -2826,7 +3072,7 @@ if (f.rt.skeet) {
   /** A blast that lands later: its ring shows on the ground for `warn` seconds first. */
   private schedule(owner: Side, x: number, y: number, r: number, delay: number, warn: number, power: number, kind: BlastKind, move: 'blast' | 'ground' | 'launcher', aftershock = false): void {
     const warnAt = this.stepCount + Math.round(delay / DT);
-    this.pulses.push({ warnAt, at: warnAt + Math.round(warn / DT), warned: false, owner, x, y, r, power, kind, move, aftershock });
+    this.pulses.push({ warnAt, at: warnAt + Math.round(warn / DT), warned: false, owner, x, y, r, power, kind, move, aftershock, art: this.casting });
   }
 
   maxOrbs(i: Side): number {
@@ -2881,7 +3127,25 @@ if (f.rt.skeet) {
     return true;
   }
 
-  private startSig(i: Side, ult = false): void {
+  /** For the animation test page: send fighter j flying away from the other, as a heavy blow would. Returns whether it did. */
+  forceLaunch(j: Side, speed: number, up: number): boolean {
+    const d = this.fighters[j];
+    const a = this.fighters[1 - j];
+    if (d.state !== 'run' || d.z > 0 || a.state !== 'run' || this.winner !== null) return false;
+    const l = Math.sqrt((d.x - a.x) ** 2 + (d.y - a.y) ** 2) || 1;
+    this.enter(d, 'launched', 0);
+    d.z = 30;
+    d.vx = ((d.x - a.x) / l) * speed;
+    d.vy = ((d.y - a.y) / l) * speed;
+    d.vz = up;
+    d.skips = 0;
+    d.bigLaunch = true;
+    d.rt.chased = d.rt.aired = 1; // nobody goes up after them: this is for watching the art
+    d.rt.met = 2;
+    return true;
+  }
+
+  private startSig(i: Side, ult = false, snap = false): void {
     const j = (1 - i) as Side;
     const f = this.fighters[i];
     const d = this.fighters[j];
@@ -2890,10 +3154,13 @@ if (f.rt.skeet) {
     // The ultimate is the art two forms beyond where the sword has woken to.
     const tier = form;
     const seen = ult ? f.rt.ultN > 0 : f.rt.artN > 0;
-    const fl = ult ? (seen ? FLOURISH_ULT_AGAIN : FLOURISH_ULT) : seen ? FLOURISH_AGAIN : FLOURISH;
+    // Aimed at someone in the air there is no time for the full flourish: it is let go at once.
+    const air = snap || this.aloft(d);
+    const fl = air ? SNAP_FLOURISH : ult ? (seen ? FLOURISH_ULT_AGAIN : FLOURISH_ULT) : seen ? FLOURISH_AGAIN : FLOURISH;
     if (ult) f.rt.ultN = (f.rt.ultN || 0) + 1;
     else f.rt.artN = (f.rt.artN || 0) + 1;
-    const wind = fl + (ult ? ULT_CAST : SIG_WINDUP[kit.element]);
+    const wind = fl + (ult ? ULT_CAST : SIG_WINDUP[kit.element]) * (air ? SNAP_WIND : 1);
+    f.rt.pitch = 0;
     this.enter(f, 'sig', wind);
     f.rt.fl = fl;
     f.sigLv = tier;
@@ -2909,7 +3176,7 @@ if (f.rt.skeet) {
     } else f.meter -= kit.cost;
     f.heading = f.facing = Math.atan2(d.y - f.y, d.x - f.x);
     this.events.push({ type: 'move', step: this.stepCount, fighter: i, move: ult ? 'ult' : 'sig' });
-    this.events.push({ type: 'sig', step: this.stepCount, fighter: i, name: ult ? kit.ult[0] : kit.art[form - 1], tier: form, element: kit.element, ult });
+    this.events.push({ type: 'sig', step: this.stepCount, fighter: i, name: ult ? kit.ult[0] : kit.art[form - 1], tier: form, element: kit.element, ult, air });
     const ring = (x: number, y: number, r: number, dur: number) =>
       this.events.push({ type: 'warn', step: this.stepCount, fighter: i, shape: 'ring', x0: x, y0: y, x1: x, y1: y, r, dur, ult: false, track: false, ang: 0, spread: 0 });
     const mayDodge = (p: number, at: number) => {
@@ -3008,6 +3275,129 @@ if (f.rt.skeet) {
 
   /** Run the signature art. Returns true if the fight ended inside it. */
   private updateSig(i: Side, j: Side, dist: number, ux: number, uy: number): boolean {
+    this.casting = true;
+    try {
+      return this.runSig(i, j, dist, ux, uy);
+    } finally {
+      this.casting = false;
+    }
+  }
+
+  /** Whether fighter o is off the ground somewhere an art can follow. */
+  private aloft(o: DuelFighter): boolean {
+    return o.z > 20 && (o.state === 'air' || o.state === 'launched') && !o.rt.loft;
+  }
+
+  /**
+   * Roughly where a fighter in flight will come to rest: the flight played forward, off the
+   * treeline and across the skips it has left. Which way the trees turn them cannot be known.
+   */
+  private landing(o: DuelFighter): [number, number] {
+    let x = o.x;
+    let y = o.y;
+    let z = o.z;
+    let vx = o.vx;
+    let vy = o.vy;
+    let vz = o.vz;
+    let skips = o.state === 'launched' ? o.skips : 0;
+    let bounce = o.bounce;
+    let spiked = o.state === 'spiked';
+    let kicks = o.rt.kickN || 0;
+    const h = DT * 4;
+    const lim = RADIUS - BODY_R;
+    for (let n = 0; n < 240; n++) {
+      if (!spiked) vz -= GRAVITY * h;
+      z += vz * h;
+      x += vx * h;
+      y += vy * h;
+      const cx = x - CENTER;
+      const cy = y - CENTER;
+      const r = Math.sqrt(cx * cx + cy * cy);
+      if (r > lim) {
+        const nx = cx / r;
+        const ny = cy / r;
+        x = CENTER + nx * lim;
+        y = CENTER + ny * lim;
+        const into = vx * nx + vy * ny;
+        if (into > WALL_MIN) {
+          const keep = WALL_KEEP[0] + (WALL_KEEP[1] - WALL_KEEP[0]) * clamp((into - WALL_MIN) / 2000, 0, 1);
+          const ax = vx - into * nx;
+          const ay = vy - into * ny;
+          vx = ax * WALL_SLIDE - nx * into * keep;
+          vy = ay * WALL_SLIDE - ny * into * keep;
+          if (o.rt.kickSeed) {
+            // The same turn the treeline will give them when they get there.
+            const kick = wallKick(o.rt.kickSeed, ++kicks);
+            const bx = vx * Math.cos(kick) - vy * Math.sin(kick);
+            const by = vx * Math.sin(kick) + vy * Math.cos(kick);
+            const out = bx * nx + by * ny;
+            vx = bx - Math.max(0, out) * nx;
+            vy = by - Math.max(0, out) * ny;
+          }
+          vz = Math.max(vz, 240 + into * 0.14);
+        } else if (into > 0) {
+          vx -= into * nx;
+          vy -= into * ny;
+        }
+      }
+      if (z > 0) continue;
+      const speed = Math.sqrt(vx * vx + vy * vy);
+      if (spiked && speed > 300) {
+        // Driven in at an angle: one skip.
+        spiked = false;
+        z = 0;
+        vx *= 0.42;
+        vy *= 0.42;
+        vz = 500;
+        continue;
+      }
+      if (skips > 0 && speed > 350) {
+        skips--;
+        z = 0;
+        vz = bounce;
+        const keep = bounce > 600 ? 0.74 : 0.6;
+        bounce *= BOUNCE_KEEP;
+        vx *= keep;
+        vy *= keep;
+        continue;
+      }
+      break;
+    }
+    return [x, y];
+  }
+
+  /** Seconds until an airborne fighter touches the ground, left alone. */
+  private airTime(o: DuelFighter): number {
+    return (o.vz + Math.sqrt(Math.max(0, o.vz * o.vz + 2 * GRAVITY * Math.max(0, o.z)))) / GRAVITY;
+  }
+
+  /** Where fighter o will be in t seconds: along their run, or along their flight. */
+  private lead(o: DuelFighter, t: number): [number, number] {
+    if (o.z > 0 && (o.state === 'air' || o.state === 'launched')) return this.keepIn(o.x + o.vx * t, o.y + o.vy * t);
+    const run = o.state === 'run' ? o.speed * t : 0;
+    return [o.x + Math.cos(o.heading) * run, o.y + Math.sin(o.heading) * run];
+  }
+
+  /**
+   * The opponent is in the air and fighter i has its art or its ultimate ready: let it go
+   * now, aimed up, if it would get there before they come down. Returns whether it did.
+   */
+  private airCast(i: Side, dist: number, ult: boolean): boolean {
+    const f = this.fighters[i];
+    const o = this.fighters[1 - i];
+    const kit = this.kits[i];
+    if (!this.aloft(o) || f.z > 0 || f.dazed > 0) return false;
+    const reach = ult ? ULT_WARN : AIR_ARTS[kit.element];
+    if (reach === undefined) return false;
+    if (!(ult ? this.ultReady(i, dist) : this.sigReady(i, dist))) return false;
+    const wind = SNAP_FLOURISH + (ult ? ULT_CAST : SIG_WINDUP[kit.element]) * SNAP_WIND;
+    const left = o.state === 'air' ? this.airTime(o) * 1.3 : this.airTime(o) + (o.skips > 0 ? 0.5 : 0);
+    if (left < wind + reach + 0.08) return false;
+    this.startSig(i, ult, true);
+    return true;
+  }
+
+  private runSig(i: Side, j: Side, dist: number, ux: number, uy: number): boolean {
     const f = this.fighters[i];
     const o = this.fighters[j];
     const kit = this.kits[i];
@@ -3015,9 +3405,24 @@ if (f.rt.skeet) {
     const wound = f.t >= f.dur;
     const done = () => {
       f.safe = false;
+      if (f.z > 0) {
+        // It ended in the air: drop out of it.
+        this.enter(f, 'fall', 0);
+        f.vz = 0;
+        f.rt.carryX = f.rt.carryY = 0;
+        f.speed = 0;
+        return;
+      }
       this.enter(f, 'run', 0);
       f.speed = 0;
       this.settle(f);
+    };
+    /** The height to meet them at: theirs while they are in the air, the ground otherwise. */
+    const level = () => (this.aloft(o) ? o.z : 0);
+    /** Rise or sink toward them, for an art that is carried into its target. */
+    const climb = (rate: number) => {
+      f.z += clamp(level() - f.z, -rate * DT, rate * DT);
+      f.vz = 0;
     };
     f.turn = 0;
     f.speed *= Math.exp(-9 * DT);
@@ -3071,14 +3476,18 @@ if (f.rt.skeet) {
             tx = CENTER + ((tx - CENTER) / er) * lim;
             ty = CENTER + ((ty - CENTER) / er) * lim;
           }
-          this.events.push({ type: 'blink', step: this.stepCount, fighter: i, x0: f.x, y0: f.y, x1: tx, y1: ty });
+          // Wherever they are: beside them on the grass, or beside them in the air.
+          const tz = level();
+          this.events.push({ type: 'blink', step: this.stepCount, fighter: i, x0: f.x, y0: f.y, x1: tx, y1: ty, z0: f.z, z1: tz });
           f.x = tx;
           f.y = ty;
+          f.z = tz;
+          f.vz = 0;
           const hx = o.x - f.x;
           const hy = o.y - f.y;
           const hd = Math.sqrt(hx * hx + hy * hy) || 1;
           f.facing = Math.atan2(hy, hx);
-          if (o.z < 220 && this.open(i, j, this.edge(i) * 0.1)) {
+          if (Math.abs(o.z - f.z) < 220 && this.open(i, j, this.edge(i) * 0.1)) {
             const last = k === n - 1;
             const move: Move = last && tier >= 3 ? 'finisher' : 'ground';
             if (!this.land(i, j, 'pass', k + 1, move, this.edge(i) * (last ? 0.22 : 0.09), hx / hd, hy / hd)) return true;
@@ -3094,18 +3503,21 @@ if (f.rt.skeet) {
         if (!f.resolved && wound) {
           f.resolved = true;
           const n = 2 * tier - 1;
-          const lead = o.state === 'run' ? o.speed * 0.45 : 0;
+          // Called down on someone in the air it falls sooner: there is less time to get it there.
+          const up = this.aloft(o);
+          const warn = up ? 0.3 : 0.55;
           for (let k = 0; k < n; k++) {
             // The first pillar falls where the opponent is heading; the rest scatter around it.
-            let px = o.x + Math.cos(o.heading) * lead + (k === 0 ? 0 : this.rng.range(-260, 260));
-            let py = o.y + Math.sin(o.heading) * lead + (k === 0 ? 0 : this.rng.range(-260, 260));
+            const [lx, ly] = this.lead(o, (up ? warn : 0.45) + 0.2 * k * (up ? 1 : 0));
+            let px = lx + (k === 0 ? 0 : this.rng.range(-260, 260) * (up ? 0.5 : 1));
+            let py = ly + (k === 0 ? 0 : this.rng.range(-260, 260) * (up ? 0.5 : 1));
             const er = Math.sqrt((px - CENTER) ** 2 + (py - CENTER) ** 2);
             if (er > RADIUS - 120) {
               px = CENTER + ((px - CENTER) / er) * (RADIUS - 120);
               py = CENTER + ((py - CENTER) / er) * (RADIUS - 120);
             }
             const last = k === n - 1;
-            this.schedule(i, px, py, 195, 0.2 * k, 0.55, last ? 1.5 : 0.85, 'moon', last ? 'blast' : 'ground');
+            this.schedule(i, px, py, 195, 0.2 * k, warn, last ? 1.5 : 0.85, 'moon', last ? 'blast' : 'ground');
           }
         }
         if (f.t >= f.dur + 0.7) done();
@@ -3129,11 +3541,9 @@ if (f.rt.skeet) {
           f.travelling = true;
           f.safe = true;
           f.speed = 0;
-          const lead = o.state === 'run' ? o.speed * 0.3 : 0;
           f.x0 = f.x;
           f.y0 = f.y;
-          f.x1 = o.x + Math.cos(o.heading) * lead;
-          f.y1 = o.y + Math.sin(o.heading) * lead;
+          [f.x1, f.y1] = this.lead(o, this.aloft(o) ? LEAP_TIME : 0.3);
           const er = Math.sqrt((f.x1 - CENTER) ** 2 + (f.y1 - CENTER) ** 2);
           const lim = RADIUS - BODY_R;
           if (er > lim) {
@@ -3210,16 +3620,17 @@ if (f.rt.skeet) {
         if (!f.resolved) {
           f.heading += clamp(wrap(Math.atan2(uy, ux) - f.heading), -5 * DT, 5 * DT);
           f.facing = f.heading;
-          f.speed = 430 + 40 * Math.min(4, tier);
+          f.speed = (430 + 40 * Math.min(4, tier)) * (this.aloft(o) ? 1.5 : 1);
+          climb(1100); // a spin goes up after them like a top off a string
           if (since >= total) {
             f.resolved = true;
             f.after = f.t;
             f.speed = 0;
-            this.strike(i, f.x, f.y, r * 1.25, 0.9, 'burst', 'blast');
+            this.strike(i, f.x, f.y, r * 1.25, 0.9, 'burst', 'blast', f.z);
             if (this.winner !== null) return true;
           } else if (since >= f.sigN * 0.26) {
             f.sigN++;
-            this.strike(i, f.x, f.y, r, 0.4, 'burst', 'ground');
+            this.strike(i, f.x, f.y, r, 0.4, 'burst', 'ground', f.z);
             if (this.winner !== null) return true;
           }
           if (f.state !== 'sig') return false; // parried out of the spin
@@ -3273,11 +3684,14 @@ if (f.rt.skeet) {
           f.heading = f.facing = Math.atan2(uy, ux);
           f.x += ux * go;
           f.y += uy * go;
-          this.events.push({ type: 'blink', step: this.stepCount, fighter: i, x0, y0, x1: f.x, y1: f.y });
+          const z0 = f.z;
+          f.z = level(); // each dash goes to where they are, off the ground or on it
+          f.vz = 0;
+          this.events.push({ type: 'blink', step: this.stepCount, fighter: i, x0, y0, x1: f.x, y1: f.y, z0, z1: f.z });
           const before = f.hitsLanded;
           const last = k === parts - 1;
           f.after = f.t;
-          this.strike(i, f.x + ux * 60, f.y + uy * 60, 150, last ? 0.9 : 0.4, 'burst', last ? 'blast' : 'ground');
+          this.strike(i, f.x + ux * 60, f.y + uy * 60, 150, last ? 0.9 : 0.4, 'burst', last ? 'blast' : 'ground', f.z);
           if (this.winner !== null) return true;
           if (f.state !== 'sig') return false;
           if (f.hitsLanded === before) f.sigN = parts; // it missed: the string stops there
@@ -3304,7 +3718,7 @@ if (f.rt.skeet) {
         // A jab that leaves a charge on them. It goes off a little later, wherever they have got to.
         if (!f.resolved && wound) {
           f.resolved = true;
-          if (dist < 300 && o.z < 100 && this.open(i, j, this.edge(i) * 0.5)) {
+          if (dist < 300 && o.z < 280 && this.open(i, j, this.edge(i) * 0.5)) {
             if (!this.land(i, j, 'light', 1, 'ground', this.edge(i) * 0.15, ux, uy)) return true;
             if (f.state !== 'sig') return false;
             o.fuse = 2;
@@ -3333,11 +3747,16 @@ if (f.rt.skeet) {
           f.resolved = true;
           f.after = f.t;
           const off = Math.abs(wrap(Math.atan2(uy, ux) - f.heading));
-          const hit = dist < 760 && off < 0.3 && o.z < 120 && this.open(i, j, this.edge(i) * 0.6);
-          this.events.push({ type: 'tether', step: this.stepCount, fighter: i, x0: f.x, y0: f.y, x1: hit ? o.x : f.x1, y1: hit ? o.y : f.y1, hit });
+          // The line goes to them wherever they are, and out of the air they are hauled down as well as in.
+          const hit = dist < 760 && off < 0.3 && this.open(i, j, this.edge(i) * 0.6);
+          this.events.push({ type: 'tether', step: this.stepCount, fighter: i, x0: f.x, y0: f.y, x1: hit ? o.x : f.x1, y1: hit ? o.y : f.y1, hit, z1: hit ? o.z : 0 });
           if (hit) {
+            const z = o.z;
             this.enter(o, 'reel', 0.7);
-            o.vx = o.vy = 0;
+            o.z = z;
+            o.vx = o.vy = o.vz = 0;
+            o.skips = 0;
+            o.rt.loose = o.rt.tech = 0;
             f.sigN = 1;
           }
         }
@@ -3346,6 +3765,8 @@ if (f.rt.skeet) {
           const pull = Math.min(2600 * DT, gap);
           o.x -= ux * pull;
           o.y -= uy * pull;
+          o.z = Math.max(0, o.z - 2400 * DT);
+          o.vz = 0;
           if (gap <= 1 || f.t >= f.after + 0.45) {
             f.sigN = 2;
             if (o.state === 'reel') {
@@ -3382,14 +3803,15 @@ if (f.rt.skeet) {
         // Charged, then let go: a storm of short stabs into the cone ahead, walking forward behind it.
         if (!wound) break;
         const n = 6 + 3 * tier;
-        f.speed = 170;
-        f.heading += clamp(wrap(Math.atan2(uy, ux) - f.heading), -3 * DT, 3 * DT);
+        f.speed = this.aloft(o) ? Math.min(900, Math.max(170, (dist - 150) * 6)) : 170;
+        f.heading += clamp(wrap(Math.atan2(uy, ux) - f.heading), -(this.aloft(o) ? 8 : 3) * DT, (this.aloft(o) ? 8 : 3) * DT);
         f.facing = f.heading;
+        if (f.sigN < n) climb(1400); // the stabs follow them up
         if (f.sigN < n && f.t >= f.dur + f.sigN * 0.07) {
           const k = f.sigN++;
           f.after = f.t;
           const off = Math.abs(wrap(Math.atan2(uy, ux) - f.heading));
-          if (dist < 270 && off < 0.6 && o.z < 150 && this.open(i, j, this.edge(i) * 0.1)) {
+          if (dist < 270 && off < 0.6 && Math.abs(o.z - f.z) < 150 && this.open(i, j, this.edge(i) * 0.1)) {
             const last = k === n - 1;
             if (!this.land(i, j, 'light', k + 1, last ? 'finisher' : 'ground', this.edge(i) * (last ? 0.4 : 0.085), Math.cos(f.heading), Math.sin(f.heading))) return true;
             if (f.state !== 'sig') return false;
@@ -3406,6 +3828,8 @@ if (f.rt.skeet) {
         if (!wound) {
           if (f.t < f.dur - 0.4) f.heading += clamp(wrap(Math.atan2(uy, ux) - f.heading), -2.2 * DT, 2.2 * DT);
           f.facing = f.heading;
+          // Tilted up at someone in the air, and that follows them closer to the end than the lane does.
+          if (f.t < f.dur - 0.12) f.rt.pitch += clamp(Math.atan2(level(), Math.max(200, dist)) - f.rt.pitch, -4 * DT, 4 * DT);
           f.x1 = f.x + Math.cos(f.heading) * len;
           f.y1 = f.y + Math.sin(f.heading) * len;
           break;
@@ -3416,14 +3840,14 @@ if (f.rt.skeet) {
           f.resolved = true;
           f.after = f.t;
           f.sigN = 0;
-          this.events.push({ type: 'beam', step: this.stepCount, fighter: i, x: f.x, y: f.y, ang: f.heading, len, half, dur: 0.55 });
+          this.events.push({ type: 'beam', step: this.stepCount, fighter: i, x: f.x, y: f.y, ang: f.heading, len, half, dur: 0.55, pitch: f.rt.pitch });
         }
         if (f.t < f.after + 0.55) {
           const rx = o.x - f.x;
           const ry = o.y - f.y;
           const along = rx * cos + ry * sin;
           const across = Math.abs(rx * sin - ry * cos);
-          if (f.sigN === 0 && along > 0 && along < len && across < half + BODY_R && o.z < 200 && this.open(i, j, this.edge(i) * 1.5)) {
+          if (f.sigN === 0 && along > 0 && along < len && across < half + BODY_R && Math.abs(o.z - along * Math.tan(f.rt.pitch)) < half + 90 && this.open(i, j, this.edge(i) * 1.5)) {
             f.sigN = 1;
             if (!this.land(i, j, 'wave', 0, 'wave', this.edge(i) * WAVE_DAMAGE * (1.5 + 0.2 * tier), cos, sin)) return true;
             if (f.state !== 'sig') return false;
@@ -3441,7 +3865,7 @@ if (f.rt.skeet) {
           const reach = this.heavyR(i);
           this.events.push({ type: 'heavy', step: this.stepCount, fighter: i, x: f.x, y: f.y, ang: f.heading, r: reach, spread: HEAVY_SPREAD, tier: 1, sweep: 1 });
           const off = Math.abs(wrap(Math.atan2(uy, ux) - f.heading));
-          if (o.z < 150 && dist <= reach && off <= HEAVY_SPREAD && this.open(i, j, this.edge(i) * HEAVY_DAMAGE)) {
+          if (o.z < 600 && dist <= reach && off <= HEAVY_SPREAD && this.open(i, j, this.edge(i) * HEAVY_DAMAGE)) {
             this.land(i, j, 'heavy', 0, 'heavy', this.edge(i) * HEAVY_DAMAGE * 0.8, ux, uy);
             if (this.winner !== null) return true;
           }
@@ -3485,7 +3909,9 @@ if (f.rt.skeet) {
       if (this.stepCount < p.at) continue;
       this.pulses.splice(k--, 1);
       if (p.aftershock) this.events.push({ type: 'mod', step: this.stepCount, fighter: p.owner, mod: 'aftershock', x: p.x, y: p.y });
+      this.casting = p.art;
       this.strike(p.owner, p.x, p.y, p.r, p.power, p.kind, p.move);
+      this.casting = false;
       if (this.winner !== null) return;
     }
   }
@@ -3864,6 +4290,11 @@ if (f.rt.skeet) {
       uy = Math.sin(f.heading);
     }
     const shot = kind === 'wave';
+    if (!shot && f.z > 20 && Math.abs(f.z - d.z) < 260 && ul < 420 && (kind !== 'aoe' || this.carried)) {
+      // Met in the air by someone who came up after them: caught, held, and spiked like any cut stopped up there.
+      this.airCatch(i, j, kind, ux, uy);
+      return true;
+    }
     const damage = shot ? 0 : Math.max(0, Math.min(f.hp - 1, base * DAMAGE * this.damageRamp() * PARRY_REFLECT));
     f.hp -= damage;
     if (!shot) {
@@ -3886,13 +4317,23 @@ if (f.rt.skeet) {
       }
     }
     const z = d.z;
+    // Out of the flight, but not out of its momentum: they come down still travelling.
+    let kx = d.vx * 0.45 + ux * 220;
+    let ky = d.vy * 0.45 + uy * 220;
+    const ks = Math.sqrt(kx * kx + ky * ky);
+    if (ks > 700) {
+      kx *= 700 / ks;
+      ky *= 700 / ks;
+    }
     this.enter(d, 'fall', 0);
     d.z = z;
     d.vz = 320;
     d.vx = d.vy = 0;
     d.skips = 0;
     d.otg = false;
-    d.rt.loft = d.rt.loose = d.rt.tech = d.rt.carryX = d.rt.carryY = d.rt.trail = d.rt.bell = d.rt.geyser = 0;
+    d.rt.loft = d.rt.loose = d.rt.tech = d.rt.trail = d.rt.bell = d.rt.geyser = 0;
+    d.rt.carryX = kx;
+    d.rt.carryY = ky;
     d.invuln = 0.45;
     d.facing = d.heading = Math.atan2(-uy, -ux);
     d.meter = Math.min(100, d.meter + 10);
@@ -3904,24 +4345,14 @@ if (f.rt.skeet) {
    * The defender, on their feet and free, may turn the attack back. Returns true if they
    * did: the attack is spent, its owner is dazed and takes a share of it themselves.
    */
-  private parries(i: Side, j: Side, kind: AttackKind, base: number, ux: number, uy: number): boolean {
+  /**
+   * Two fighters in the air, and j has stopped i's attack: both hang where they met, blades
+   * locked, and then j answers with a spike that drives i down, or across.
+   */
+  private airCatch(i: Side, j: Side, kind: AttackKind, ux: number, uy: number): void {
     const f = this.fighters[i];
     const d = this.fighters[j];
-    if (d.state === 'sig' && d.guard > 0 && kind !== 'throw' && kind !== 'ult') {
-      // Struck while holding a guard: the blow is turned, its owner left dazed, and the answer lands at once.
-      const power = d.guard === 1 ? 0.9 + 0.15 * d.sigLv : 0.45;
-      d.guard = 0;
-      d.after = d.t - 99; // the stance is over
-      f.dazed = PARRY_STUN;
-      f.safe = false;
-      this.events.push({ type: 'parry', step: this.stepCount, fighter: j, attacker: i, kind, damage: 0, x: (f.x + d.x) / 2, y: (f.y + d.y) / 2, air: false });
-      this.land(j, i, 'heavy', 0, 'heavy', this.edge(j) * HEAVY_DAMAGE * power, -ux, -uy);
-      return true;
-    }
-    if (d.state === 'launched' && d.rt.loose && kind !== 'ult' && kind !== 'throw' && !this.waveHit && this.flightParry(i, j, kind, base)) return true;
-    if (kind === 'pass' && d.state === 'air' && f.z > 0 && d.dazed <= 0) {
-      // Juggled, and catching the next cut: the combo is broken and its owner is thrown down.
-      if (this.rng.next() >= Math.min(0.5, AIR_BREAK + AIR_BREAK_GROW * Math.max(0, f.chain - 1))) return false;
+    {
       // The catch: both hang where they met, blades locked, and then the one who stopped
       // the cut spikes its owner back down.
       // The attacker was cutting through: put them back on the side they came from, a
@@ -3944,12 +4375,98 @@ if (f.rt.skeet) {
       d.heading = d.facing = toward;
       // Driven back the way they came, give or take.
       d.after = toward + this.rng.range(-0.7, 0.7);
+      // They do not stop dead in the air: the pair drift on the way the catcher was flying and the cut was going.
+      {
+        let cx2 = d.vx * 0.4 + ux * 170;
+        let cy2 = d.vy * 0.4 + uy * 170;
+        const cs = Math.sqrt(cx2 * cx2 + cy2 * cy2);
+        if (cs > 560) {
+          cx2 *= 560 / cs;
+          cy2 *= 560 / cs;
+        }
+        d.rt.carryX = cx2;
+        d.rt.carryY = cy2;
+      }
       d.vx = d.vy = d.vz = 0;
       d.speed = 0;
       d.invuln = AIR_HOLD + 0.3;
       d.meter = Math.min(100, d.meter + 10);
       this.enter(f, 'held', AIR_HOLD + 0.3);
       f.vx = f.vy = f.vz = 0;
+    }
+    f.safe = false;
+    d.skips = 0;
+    d.rt.loft = d.rt.loose = d.rt.tech = d.rt.trail = d.rt.bell = d.rt.geyser = 0;
+  }
+
+  /**
+   * Fighter j is in the air and about to be hit. Once each time they are up there they may
+   * dodge it: a tuck and a sharp slip sideways that nothing can touch, and then they drop out of
+   * the string. It costs them the landing: they come down stuck for a moment, open to anything.
+   */
+  private airDodge(i: Side, j: Side, kind: AttackKind, ux: number, uy: number): boolean {
+    const f = this.fighters[i];
+    const d = this.fighters[j];
+    if (kind === 'ult' || kind === 'throw' || d.rt.airDodged || d.dazed > 0 || d.z < 60 || this.winner !== null) return false;
+    if (d.state !== 'air' && d.state !== 'launched') return false;
+    // Gone up after once already, they are ready for the next one.
+    const wise = f.state === 'follow' ? LEAP_WISE * Math.max(0, (d.rt.upped || 1) - 1) : 0;
+    if (this.rng.next() >= Math.min(0.5, P_AIR_DODGE + AIR_DODGE_GROW * Math.max(0, f.chain - 1) + wise)) return false;
+    d.rt.airDodged = 1;
+    // Sideways off the line of the attack, to whichever side has more room, and a little away from it.
+    const cx = d.x - CENTER;
+    const cy = d.y - CENTER;
+    const side = (-uy * cx + ux * cy) > 0 ? -1 : 1;
+    let gx = -uy * side * 0.92 + ux * 0.4;
+    let gy = ux * side * 0.92 + uy * 0.4;
+    const gl = Math.sqrt(gx * gx + gy * gy) || 1;
+    gx /= gl;
+    gy /= gl;
+    const z = d.z;
+    this.events.push({ type: 'airdodge', step: this.stepCount, fighter: j, attacker: i, x: d.x, y: d.y, z, ang: Math.atan2(gy, gx) });
+    this.enter(d, 'fall', 0);
+    d.z = z;
+    d.vz = 240; // a hop out of it, then down
+    d.vx = d.vy = 0;
+    d.skips = 0;
+    d.otg = false;
+    d.rt.loft = d.rt.loose = d.rt.tech = d.rt.trail = d.rt.bell = d.rt.geyser = 0;
+    d.rt.carryX = gx * AIR_DODGE_SPEED;
+    d.rt.carryY = gy * AIR_DODGE_SPEED;
+    d.rt.adT = AIR_DODGE_TIME;
+    d.rt.adLag = 1;
+    d.invuln = AIR_DODGE_SAFE;
+    d.facing = d.heading = Math.atan2(gy, gx);
+    d.meter = Math.min(100, d.meter + 6);
+    f.safe = false;
+    return true;
+  }
+
+  private parries(i: Side, j: Side, kind: AttackKind, base: number, ux: number, uy: number): boolean {
+    const f = this.fighters[i];
+    const d = this.fighters[j];
+    if (d.state === 'sig' && d.guard > 0 && kind !== 'throw' && kind !== 'ult') {
+      // Struck while holding a guard: the blow is turned, its owner left dazed, and the answer lands at once.
+      const power = d.guard === 1 ? 0.9 + 0.15 * d.sigLv : 0.45;
+      d.guard = 0;
+      d.after = d.t - 99; // the stance is over
+      f.dazed = PARRY_STUN;
+      f.safe = false;
+      this.events.push({ type: 'parry', step: this.stepCount, fighter: j, attacker: i, kind, damage: 0, x: (f.x + d.x) / 2, y: (f.y + d.y) / 2, air: false });
+      const was = this.casting;
+      this.casting = true;
+      this.land(j, i, 'heavy', 0, 'heavy', this.edge(j) * HEAVY_DAMAGE * power, -ux, -uy);
+      this.casting = was;
+      return true;
+    }
+    if (this.airDodge(i, j, kind, ux, uy)) return true;
+    if (d.state === 'launched' && d.rt.loose && kind !== 'ult' && kind !== 'throw' && !this.waveHit && this.flightParry(i, j, kind, base)) return true;
+    // Anything its owner carries into them up there can be caught the same way: a cut, a stab, a spin.
+    const met = kind === 'pass' || (this.casting && (kind === 'light' || this.carried));
+    if (met && (d.state === 'air' || (d.state === 'launched' && !d.rt.loft)) && d.z > 20 && f.z > 0 && d.dazed <= 0) {
+      // Juggled, and catching the next cut: the combo is broken and its owner is thrown down.
+      if (this.rng.next() >= Math.min(0.5, AIR_BREAK + AIR_BREAK_GROW * Math.max(0, f.chain - 1))) return false;
+      this.airCatch(i, j, kind, ux, uy);
       return true;
     }
     if (this.waveHit) return false; // a projectile: its parry was already tried, as a deflection
@@ -4039,6 +4556,8 @@ if (f.rt.skeet) {
 
   private hittable(d: DuelFighter): boolean {
     if (d.invuln > 0) return false;
+    // An art or an ultimate can find someone in flight; nothing else can until they bounce.
+    if (this.casting && d.state === 'launched' && d.z > 0 && !d.rt.loft) return true;
     if (d.otg && (d.state === 'launched' || d.state === 'down')) return d.z < 260;
     if (d.state === 'sig') return !d.safe;
     if (d.state === 'dodge') return d.t >= DODGE_IFRAME;
@@ -4311,6 +4830,7 @@ if (f.rt.skeet) {
         return;
       }
       const n = f.combo;
+      d.rt.upped = (d.rt.upped || 0) + 1;
       this.enter(f, 'follow', 0);
       f.combo = n;
       f.rt.fw = FOLLOW_WATCH;
@@ -4585,6 +5105,27 @@ if (f.rt.skeet) {
 
     const k = clamp(this.swords[i].weight / this.swords[j].weight, 0.7, 1.4) * (1 + 0.3 * this.has(i, 'weighted'));
     const lift = 1 + 0.12 * sky;
+    // An art or an ultimate adds to the way its target was already going. It does not replace it.
+    const art = this.casting && move !== 'throw' && !d.rt.loft;
+    const flying = d.state === 'air' || d.state === 'launched' || d.state === 'spiked';
+    const up = d.z > 20;
+    const wasLaunched = d.state === 'launched';
+    const wasBig = d.bigLaunch;
+    const pvx = flying || d.state === 'reel' ? d.vx : d.state === 'run' ? Math.cos(d.heading) * d.speed : 0;
+    const pvy = flying || d.state === 'reel' ? d.vy : d.state === 'run' ? Math.sin(d.heading) * d.speed : 0;
+    const pvz = flying && up ? d.vz : 0;
+    const carry = () => {
+      if (!art) return;
+      // Struck along their flight they go further; struck across it they are turned.
+      d.vx += pvx * CARRY;
+      d.vy += pvy * CARRY;
+      const sp = Math.sqrt(d.vx * d.vx + d.vy * d.vy);
+      if (sp > CARRY_MAX) {
+        d.vx *= CARRY_MAX / sp;
+        d.vy *= CARRY_MAX / sp;
+      }
+      if (up && d.state !== 'reel') d.vz = clamp(d.vz + pvz * (pvz > 0 ? 0.5 : 0.25), d.vz * 0.6, 2100);
+    };
     d.facing = Math.atan2(-uy, -ux); // thrown backwards, still looking at the attacker
     d.crashed = false;
     d.wallHits = 0;
@@ -4597,17 +5138,38 @@ if (f.rt.skeet) {
     };
     if (dies) {
       throwAway(LAUNCH_SPEED, 680);
+      carry();
       this.enter(d, 'dead', 0);
       this.finish(i, 'hp');
       return false;
     }
-    switch (move) {
+    let floated = false;
+    // Any light cut that finds someone well off the ground does the same, art or not: a stagger is
+    // something that happens on your feet, and one begun in the air left them standing on nothing.
+    if (up && move === 'ground' && (art || d.z > 100)) {
+      // A light cut taken in the air: they stay up there, nudged along it, and hang a moment longer.
+      floated = true;
+      if (wasLaunched) d.bigLaunch = wasBig;
+      else this.enter(d, 'air', 0);
+      d.vx = pvx + ux * AIR_NUDGE * k;
+      d.vy = pvy + uy * AIR_NUDGE * k;
+      const cap = Math.max(1500, Math.sqrt(pvx * pvx + pvy * pvy));
+      const sp = Math.sqrt(d.vx * d.vx + d.vy * d.vy);
+      if (sp > cap) {
+        d.vx *= cap / sp;
+        d.vy *= cap / sp;
+      }
+      d.vz = Math.max(pvz * 0.5, 0) + AIR_POP;
+    }
+    if (!floated) switch (move) {
       case 'ground':
         // Armour: a fighter winding up a heavy swing takes a light cut without flinching.
         if (kind === 'light' && d.state === 'heavy' && !d.resolved) break;
         this.enter(d, 'reel', REEL_TIME);
         d.vx = ux * 300 * k;
         d.vy = uy * 300 * k;
+        d.z = d.vz = 0; // knocked out of a low bounce onto their feet
+        d.skips = 0;
         break;
       case 'launcher': {
         this.enter(d, 'air', 0);
@@ -4723,6 +5285,7 @@ if (f.rt.skeet) {
         throwAway(ULT_LAUNCH, 980);
         break;
     }
+    if (!floated && !d.rt.loft && (d.state === 'launched' || d.state === 'air' || d.state === 'reel')) carry();
     // Butcher's Hook: one hit in five drags them back within reach, still staggered.
     if (this.has(i, 'hook') && d.state === 'reel' && this.rng.next() < 0.2) {
       const [hx, hy] = this.keepIn(f.x + ux * 130, f.y + uy * 130);
@@ -4785,6 +5348,21 @@ if (f.rt.skeet) {
         const ay = f.vy - into * ny;
         f.vx = ax * WALL_SLIDE - nx * into * keep;
         f.vy = ay * WALL_SLIDE - ny * into * keep;
+        // Trees are not a flat wall: they come off it a little to one side or the other, so a
+        // fighter batted between two sides of the clearing does not fly the same line each time.
+        // Which way is settled per fighter and per bounce, not rolled on the spot, so the one
+        // waiting for them can read the whole flight ahead of time.
+        if (!f.rt.kickSeed) f.rt.kickSeed = 1 + this.rng.next() * 97;
+        f.rt.kickN = (f.rt.kickN || 0) + 1;
+        const kick = wallKick(f.rt.kickSeed, f.rt.kickN);
+        const kc = Math.cos(kick);
+        const ks = Math.sin(kick);
+        const bx = f.vx * kc - f.vy * ks;
+        const by = f.vx * ks + f.vy * kc;
+        const out = bx * nx + by * ny;
+        // Never back into the trees: whatever of it points outward is taken off.
+        f.vx = bx - Math.max(0, out) * nx;
+        f.vy = by - Math.max(0, out) * ny;
         f.vz = Math.max(f.vz, 240 + into * 0.14); // and up: nobody slides down a wall
         this.events.push({ type: 'crash', step: this.stepCount, fighter: i, x: f.x, y: f.y, damage, hp: f.hp, speed: into, bounce: true, nx, ny });
         this.loosen(f);
@@ -4883,6 +5461,30 @@ if (f.rt.skeet) {
       const z = Math.max(0, o.z + o.vz * t - 0.5 * GRAVITY * t * t);
       return { x, y, z, d: Math.sqrt((x - f.x) ** 2 + (y - f.y) ** 2) };
     };
+    // Knocked about up where no swing from the ground will reach, and staying there: steel timed for
+    // the grass would wait for ever. Aim the art up at them if it is ready, or go up after them.
+    const lift = CHASE_WATCH + CHASE_CROUCH + FOLLOW_LEAP;
+    const high = ahead(lift);
+    if (high.z > 230 && o.z > 150) {
+      if (this.airCast(i, dist, false) || this.airCast(i, dist, true)) {
+        f.rt.punish = 0;
+        return true;
+      }
+      if (high.d < 800 && (o.rt.upped || 0) < LEAPS_MAX) {
+        f.rt.punish = 0;
+        o.rt.loft = 1;
+        o.rt.upped = (o.rt.upped || 0) + 1;
+        o.rt.loose = 0;
+        o.rt.chased = 1;
+        o.otg = false;
+        this.enter(f, 'follow', 0);
+        f.combo = 1;
+        f.rt.fw = CHASE_WATCH;
+        f.rt.fc = CHASE_CROUCH;
+        return true;
+      }
+      return false;
+    }
     switch (f.rt.punish) {
       case 1: {
         const tier = f.rt.punishLv;
@@ -4911,7 +5513,7 @@ if (f.rt.skeet) {
           this.startSig(i, ult);
           return true;
         }
-        if (dist < 300) f.rt.punish = 2; // not placed for it: steel instead
+        f.rt.punish = 2; // not placed for it, or not ready: steel instead
         return false;
       }
       default: {
@@ -4922,7 +5524,8 @@ if (f.rt.skeet) {
             this.startLight(i, false);
             return true;
           }
-          return false;
+          // Skipping past too fast to get that close: the lunge covers the ground instead.
+          if (at.d < 260) return false;
         }
         const at = ahead(PASS_WINDUP[0]);
         if (at.z < 220 && dist < 620) {

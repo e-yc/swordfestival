@@ -34,10 +34,20 @@ foeSel.value = ROSTER[4].id;
 // ?hold=0.5 pauses the page that many real seconds after an art begins.
 if ([...loopSel.options].some((o) => o.value === params.get('loop'))) loopSel.value = params.get('loop')!;
 if (['1', '2', '3'].includes(params.get('form') ?? '')) formSel.value = params.get('form')!;
+const airUp = params.has('air') ? Number(params.get('air')) || 1500 : 0;
+const airOut = params.has('out') ? Number(params.get('out')) : 350;
 const holdAt = params.has('hold') ? Number(params.get('hold')) : -1;
 let sinceArt = -1;
+// ?sheet=10 plays the chosen art once and lays frames from it out in a grid: one just after each thing
+// that happens and one every ?every=0.35 seconds otherwise. ?closeup=0 keeps the steady camera;
+// ?stage= and ?hour= choose where.
+const sheetN = params.has('sheet') ? Number(params.get('sheet')) || 10 : 0;
+const sheetEvery = params.has('every') ? Number(params.get('every')) : 0.35;
+let sheeting = false;
+if (params.get('closeup') === '0') closeup.checked = false;
 
 const renderer = new DuelRenderer(canvas);
+renderer.stagePick = { scene: params.get('stage'), hour: params.get('hour') };
 let duel!: Duel;
 let cursor = 0;
 let acc = 0;
@@ -115,6 +125,8 @@ function frame(now: number): void {
   let stop = false;
   while (acc >= DT && !stop) {
     hold();
+    // ?air: the opponent is thrown into the air first, and the art is aimed up at them.
+    if (queued && airUp > 0) duel.forceLaunch(1, airOut, airUp);
     if (queued && duel.forceArt(0, queued === 'ult')) queued = null;
     duel.step();
     acc -= DT;
@@ -159,6 +171,63 @@ function frame(now: number): void {
   const doing = me.state === 'sig' ? (me.t < me.dur ? `winding up (${me.t.toFixed(2)}s of ${me.dur.toFixed(2)}s)` : 'art in progress') : me.state;
   readout.textContent = `${duel.swords[0].name}: ${doing}\ntime scale ×${renderer.timeScale().toFixed(2)}`;
   logEl.textContent = logLines.slice(-10).join('\n');
+  if (!sheeting) requestAnimationFrame(frame);
+}
+
+function contactSheet(): void {
+  const cols = 5;
+  const tw = 432;
+  const CROP = [0.08, 0.7]; // the part of the picture the fight is in: from this far down, this much of it
+  const th = Math.round((tw * canvas.height * CROP[1]) / canvas.width);
+  const sheet = document.createElement('canvas');
+  sheet.width = cols * tw;
+  sheet.height = th * Math.ceil(sheetN / cols);
+  sheet.style.cssText = 'position:absolute;left:0;top:0;width:100vw;z-index:99;background:#000';
+  const ctx = sheet.getContext('2d')!;
+  ctx.font = '700 24px sans-serif';
+  const loud = new Set(['hit', 'aoe', 'beam', 'zone', 'blink', 'wave', 'bolt', 'tether', 'smash', 'wave_end', 'pass', 'sig', 'warn']);
+  sheeting = true;
+  paused = false;
+  play(loopSel.value === 'ult' ? 'ult' : 'basic');
+  let n = 0;
+  let due = -1; // frames until the next picture
+  let quiet = 0; // frames since the last one
+  let why = '';
+  let began = -1;
+  for (let k = 0; k < 60 * 14 && n < sheetN; k++) {
+    const was = cursor;
+    frame(last + 1000 / 60);
+    for (let c = was; c < cursor; c++) {
+      const e = duel.events[c];
+      if (e.type === 'sig') began = duel.time;
+      if (began >= 0 && loud.has(e.type) && due < 0 && quiet > 8) {
+        due = 4;
+        why = e.type === 'aoe' || e.type === 'zone' || e.type === 'wave' ? `${e.type} ${e.kind}` : e.type;
+      }
+    }
+    if (began < 0) continue;
+    quiet++;
+    if (due < 0 && quiet >= Math.round(sheetEvery * 60)) {
+      due = 0;
+      why = '';
+    }
+    if (due-- !== 0) continue;
+    const x = (n % cols) * tw;
+    const y = Math.floor(n / cols) * th;
+    ctx.drawImage(canvas, 0, canvas.height * CROP[0], canvas.width, canvas.height * CROP[1], x, y, tw, th);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x, y, 200, 30);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`+${(duel.time - began).toFixed(2)} ${why}`, x + 6, y + 23);
+    n++;
+    quiet = 0;
+  }
+  sheeting = false;
+  paused = true;
+  last = performance.now();
+  document.body.append(sheet);
+  document.documentElement.style.overflow = document.body.style.overflow = 'auto';
+  document.title = 'sheet ready';
   requestAnimationFrame(frame);
 }
 
@@ -187,4 +256,14 @@ addEventListener('keydown', (e) => {
 void Promise.all([loadSwordArt(ROSTER.map((s) => s.id)), loadRelicArt(RELIC_IDS)]).then(() => {
   reset();
   requestAnimationFrame(frame);
+  if (sheetN > 0) {
+    loopSel.value = params.get('loop') === 'ult' ? 'ult' : 'basic';
+    const which = loopSel.value;
+    loopSel.value = 'off';
+    setTimeout(() => {
+      loopSel.value = which;
+      contactSheet();
+      loopSel.value = 'off';
+    }, 3500); // once the place has finished building
+  }
 });

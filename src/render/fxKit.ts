@@ -52,10 +52,12 @@ varying vec3 vPos;
 float hash(vec2 p) { return fract(sin(dot(p + uSeed, vec2(127.1, 311.7))) * 43758.5453); }
 // The three bands and the first-frame flash.
 vec3 bands(float k) {
-  // A grey blade still gets a colour to cut with: what little hue it has is pushed up.
+  // A pale or greyish colour still gets a real hue to cut with: what it has is pushed up to a
+  // fair strength, or cream and silver arts would draw as plain white.
   float top = max(uColor.r, max(uColor.g, uColor.b));
   float low = min(uColor.r, min(uColor.g, uColor.b));
-  vec3 vivid = mix(vec3(top), uColor, 1.0 + 1.2 * (1.0 - clamp((top - low) / max(top, 0.01) * 2.5, 0.0, 1.0)));
+  float sat = (top - low) / max(top, 0.01);
+  vec3 vivid = mix(vec3(top), uColor, sat < 0.18 ? 1.0 : clamp(0.62 / sat, 1.0, 3.0)); // a neutral cream stays neutral
   vivid = max(vivid, 0.0);
   vec3 hot = mix(vivid, vec3(1.0), 0.8) * 1.35;
   vec3 body = vivid * 1.15 + 0.03;
@@ -144,3 +146,100 @@ export const ringFx = (color: THREE.ColorRepresentation): DrawnFx => make(RING, 
 
 /** A line through the air: for a unit plane stretched along x. */
 export const streakFx = (color: THREE.ColorRepresentation): DrawnFx => make(STREAK, color);
+
+// A pillar: for an open cylinder of radius 1 standing on y = 0, uv.y running up it. Banded across
+// its width as the lens sees it (hot down the middle, dark at the sides), ragged at the top, with
+// lighter blocks running up through it.
+const COLUMN_VERT = /* glsl */ `
+varying vec2 vUv;
+varying float vAcross;
+varying float vStrip;
+void main() {
+  vUv = uv;
+  vec3 origin = modelMatrix[3].xyz;
+  vec2 toLens = normalize(cameraPosition.xz - origin.xz);
+  vec2 n = normalize(position.xz);
+  vAcross = sqrt(max(0.0, 1.0 - pow(dot(n, toLens), 2.0)));
+  vStrip = atan(n.y, n.x);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+const COLUMN = /* glsl */ `
+${COMMON}
+uniform float uRise;
+uniform float uRows;
+varying float vAcross;
+varying float vStrip;
+void main() {
+  float strip = floor(vStrip / 6.2832 * 16.0);
+  float row = floor(vUv.y * uRows);
+  // A ragged top, and it comes apart block by block.
+  if (vUv.y > uRise * (0.82 + 0.18 * hash(vec2(strip, 3.0)))) discard;
+  if (hash(vec2(strip, row)) < smoothstep(0.4, 1.0, uT) * 1.1 - 0.02) discard;
+  // A thin white-hot core, a wide body of colour, dark sides.
+  float q = floor(vAcross * 6.0 + 0.5) / 6.0;
+  float k = q < 0.2 ? 0.8 : q < 0.7 ? 0.5 : 0.2;
+  // Lighter blocks climbing through the body.
+  float run = hash(vec2(strip, floor(vUv.y * uRows - uT * uRows * 0.9)));
+  if (k > 0.3 && k <= 0.62 && run > 0.8) k = 0.7;
+  gl_FragColor = vec4(bands(k), 1.0);
+}`;
+
+export interface ColumnFx extends DrawnFx {
+  /** How much of its height is up, 0 to 1. */
+  rise(h: number): void;
+}
+
+/** A pillar of light, fire or water: for `CylinderGeometry(1, 1, 1, n, 1, true)` moved up to stand on the ground. */
+export function columnFx(color: THREE.ColorRepresentation, rows: number): ColumnFx {
+  const fx = make(COLUMN, color, { uRise: { value: 1 }, uRows: { value: rows } });
+  fx.mat.vertexShader = COLUMN_VERT;
+  return { ...fx, rise: (h) => { fx.mat.uniforms.uRise.value = h; } };
+}
+
+/** One of the three flat bands as a plain colour, for effects built from boxes. */
+export function bandColor(color: THREE.ColorRepresentation, band: 'hot' | 'body' | 'deep'): THREE.Color {
+  const c = new THREE.Color(color);
+  // The same push toward a real hue the shaders give a pale colour.
+  const top = Math.max(c.r, c.g, c.b);
+  const sat = (top - Math.min(c.r, c.g, c.b)) / Math.max(top, 0.01);
+  const gain = sat < 0.18 ? 1 : Math.min(3, Math.max(1, 0.62 / sat));
+  c.setRGB(Math.max(0, top + (c.r - top) * gain), Math.max(0, top + (c.g - top) * gain), Math.max(0, top + (c.b - top) * gain));
+  if (band === 'hot') return c.lerp(new THREE.Color(1, 1, 1), 0.8).multiplyScalar(1.35);
+  if (band === 'body') return c.multiplyScalar(1.15).addScalar(0.03);
+  return new THREE.Color(c.r * c.r * 0.42 + c.r * 0.06, c.g * c.g * 0.42 + c.g * 0.06, c.b * c.b * 0.42 + c.b * 0.06);
+}
+
+/** The clock the ground marks flicker to. The renderer keeps it. */
+export const TILE_TIME = { value: 0 };
+
+/**
+ * A mark on the ground: a telegraph, a burning patch. Not an even wash: it is made of the same
+ * squares the ground is, some of them out at any moment, and for fire some of them white-hot.
+ * `flick` is how much of it flickers, `heat` how many squares burn bright.
+ */
+export function tileMaterial(color: THREE.ColorRepresentation, opacity: number, flick: number, heat = 0): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false });
+  const u = { tTime: TILE_TIME, tK: { value: new THREE.Vector2(flick, heat) } };
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 tW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  tW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 tW;\nuniform float tTime;\nuniform vec2 tK;')
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+  {
+    vec2 sq = floor(tW.xz / 25.0);
+    float h = fract(sin(dot(sq, vec2(127.1, 311.7))) * 43758.5453);
+    float beat = floor(tTime * 6.0 + h * 5.0);
+    float h2 = fract(sin(dot(sq + beat * 0.37, vec2(269.5, 183.3))) * 43758.5453);
+    diffuseColor.a *= 1.0 - tK.x * step(0.5, h2) * 0.8;
+    diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + tK.x * 0.5));
+    float burn = step(1.0 - 0.22 * tK.y, h2);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(1.0), 0.75) * 1.25, burn);
+    diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 2.2), burn);
+  }`);
+  };
+  mat.customProgramCacheKey = () => 'tile';
+  return mat;
+}

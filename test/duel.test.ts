@@ -87,7 +87,7 @@ describe('sword modifiers', () => {
   it('wave modifiers multiply the waves a sword throws', () => {
     let plain = 0;
     let twinned = 0;
-    for (let seed = 1; seed <= 20; seed++) { // enough fights that one short one does not swing the count
+    for (let seed = 1; seed <= 50; seed++) { // enough fights that one short one does not swing the count
       plain += runDuel(seed, ROSTER[0], ROSTER[4]).counts.wave ?? 0;
       twinned += runDuel(seed, ROSTER[0], ROSTER[4], [['twin', 'twin'], []]).counts.wave ?? 0;
     }
@@ -163,7 +163,7 @@ describe('sword modifiers', () => {
     let ground = 0;
     let air = 0;
     let tossed = 0;
-    for (let seed = 1; seed <= 14; seed++) {
+    for (let seed = 1; seed <= 30; seed++) {
       const d = new Duel(seed, [ROSTER[(seed + 4) % 8], ROSTER[seed % 8]]);
       let last = 0;
       while (d.winner === null) {

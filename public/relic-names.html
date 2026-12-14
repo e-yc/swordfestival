@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>swordfestival · relic name activation, 10 concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; background: #120e16; color: #fff4dc; font-family: 'M PLUS Rounded 1c', system-ui, sans-serif; }
+  header { padding: 14px 14px 6px; }
+  h1 { font-family: 'Dela Gothic One', sans-serif; font-size: 18px; margin: 0 0 4px; color: #ffb53a; font-weight: 400; }
+  p { margin: 0; font-size: 13px; opacity: 0.75; line-height: 1.4; }
+  .bar { display: flex; gap: 8px; padding: 8px 14px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; font-weight: 700; color: #fff4dc; background: #2a2233; border: 1px solid #4a3f58; border-radius: 6px; padding: 6px 12px; }
+  button.on { background: #ffb53a; color: #1a1420; border-color: #ffb53a; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 8px 10px 30px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: repeat(5, 1fr); } }
+  .cell { background: #1c1622; border: 1px solid #332a3e; border-radius: 8px; overflow: hidden; }
+  .cell canvas { display: block; width: 100%; height: auto; }
+  .cap { padding: 6px 9px 9px; }
+  .cap b { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; font-size: 14px; color: #ffb53a; }
+  .cap span { display: block; font-size: 12px; opacity: 0.72; line-height: 1.35; margin-top: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Relic name activation · 10 concepts</h1>
+  <p>Each tile is the row of relic names under a fighter. One name goes off every couple of seconds, as it would when that relic triggers in a fight. Tell me the number (or a mix).</p>
+</header>
+<div class="bar">
+  <button id="slow">Slow motion</button>
+  <button id="bg">Bright background</button>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+const INK = '#1a1420';
+const RARITY = { common: '#d5dbe3', rare: '#58b0ff', epic: '#c77dff', legendary: '#ffa62b' };
+// Pairs shown in a tile, and which of the two goes off; it moves on each time round.
+const ROUNDS = [
+  { names: [['Moon Shard', 'rare'], ['Cursed Skull', 'epic']], on: 0 },
+  { names: [['Frozen Tear', 'common'], ['Phoenix Ash', 'legendary']], on: 1 },
+  { names: [['Storm Jar', 'epic'], ['Iron Knuckle', 'common']], on: 0 },
+  { names: [['Ember Boots', 'rare'], ['Red Mask', 'legendary']], on: 1 },
+];
+const CONCEPTS = [
+  ['Pop', 'The name jumps up in size and springs back.'],
+  ['Flash', 'It burns white with a glow, then cools back to its colour.'],
+  ['Shine', 'A bright glint slides across the letters.'],
+  ['Underline', 'A bar strikes under the name, holds, and pulls away.'],
+  ['Chip', 'A solid tag snaps in behind it, then drains away.'],
+  ['Wave', 'The letters hop one after another, left to right.'],
+  ['Jolt', 'A quick rattle with red and blue split copies.'],
+  ['Echo', 'Outlines of the name ring outward and fade.'],
+  ['Sparks', 'Blocky bits burst off the letters and fall.'],
+  ['Stamp', 'It slams in from large, with impact ticks either side.'],
+];
+const W = 340, H = 120, PERIOD = 2.1, FONT = "700 22px 'M PLUS Rounded 1c', sans-serif";
+let speed = 1, bright = false;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mix = (hex, to, k) => {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const a = p(hex), b = p(to);
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
+};
+// The same numbers every time, so a burst looks the same each loop.
+const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+function plain(ctx, text, x, y, fill, o = {}) {
+  const w = ctx.measureText(text).width;
+  ctx.save();
+  ctx.translate(x + w / 2 + (o.dx || 0), y + (o.dy || 0));
+  if (o.scale) ctx.scale(o.scale, o.scale);
+  ctx.globalAlpha = o.alpha ?? 1;
+  if (o.glow) { ctx.shadowColor = o.glowColor; ctx.shadowBlur = o.glow; }
+  if (!o.noStroke) { ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.strokeText(text, -w / 2, 0); }
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = fill;
+  ctx.fillText(text, -w / 2, 0);
+  ctx.restore();
+}
+
+const DRAW = [
+  // 1 Pop
+  (ctx, a, t) => plain(ctx, a.text, a.x, a.y, a.color, { scale: 1 + (t < 0.7 ? 0.42 * Math.exp(-6 * t) * Math.cos(17 * t) : 0) }),
+  // 2 Flash
+  (ctx, a, t) => plain(ctx, a.text, a.x, a.y, mix(a.color, '#ffffff', Math.exp(-4.5 * t)), { glow: 26 * Math.exp(-3.5 * t), glowColor: a.color }),
+  // 3 Shine
+  (ctx, a, t) => {
+    plain(ctx, a.text, a.x, a.y, a.color);
+    const p = t / 0.5;
+    if (p < 1) {
+      const sx = a.x - 24 + p * (a.w + 48);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(sx, a.y - 20); ctx.lineTo(sx + 20, a.y - 20); ctx.lineTo(sx + 8, a.y + 20); ctx.lineTo(sx - 12, a.y + 20);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(a.text, a.x, a.y);
+      ctx.restore();
+    }
+  },
+  // 4 Underline
+  (ctx, a, t) => {
+    plain(ctx, a.text, a.x, a.y, t < 0.9 ? mix(a.color, '#ffffff', 0.25) : a.color);
+    const grow = clamp(t / 0.14, 0, 1), go = clamp((t - 0.7) / 0.2, 0, 1);
+    if (go < 1) {
+      const x0 = a.x + a.w * go, x1 = a.x + a.w * grow;
+      ctx.fillStyle = INK; ctx.fillRect(x0 - 2, a.y + 14, x1 - x0 + 4, 9);
+      ctx.fillStyle = a.color; ctx.fillRect(x0, a.y + 16, x1 - x0, 5);
+    }
+  },
+  // 5 Chip
+  (ctx, a, t) => {
+    plain(ctx, a.text, a.x, a.y, a.color);
+    const drain = clamp((t - 0.65) / 0.3, 0, 1);
+    if (drain < 1) {
+      const sy = clamp(t / 0.07, 0, 1);
+      const x0 = a.x - 8 + (a.w + 16) * drain, x1 = a.x + a.w + 8, h = 32 * sy;
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(x0, a.y - h / 2, x1 - x0, h, 6); ctx.clip();
+      ctx.fillStyle = a.color; ctx.fillRect(a.x - 10, a.y - 20, a.w + 20, 40);
+      ctx.fillStyle = INK; ctx.fillText(a.text, a.x, a.y);
+      ctx.restore();
+    }
+  },
+  // 6 Wave
+  (ctx, a, t) => {
+    let x = a.x;
+    [...a.text].forEach((ch, i) => {
+      const p = clamp((t - i * 0.035) / 0.26, 0, 1);
+      const up = Math.sin(Math.PI * p);
+      plain(ctx, ch, x, a.y, mix(a.color, '#ffffff', up * 0.7), { dy: -11 * up });
+      x += ctx.measureText(ch).width;
+    });
+  },
+  // 7 Jolt
+  (ctx, a, t) => {
+    const k = Math.exp(-7 * t);
+    if (k > 0.03) {
+      plain(ctx, a.text, a.x, a.y, '#ff4a5a', { dx: -7 * k, noStroke: true, alpha: 0.85 });
+      plain(ctx, a.text, a.x, a.y, '#4ad8ff', { dx: 7 * k, noStroke: true, alpha: 0.85 });
+    }
+    plain(ctx, a.text, a.x, a.y, a.color, { dx: 5 * Math.sin(70 * t) * k, dy: 2 * Math.cos(55 * t) * k });
+  },
+  // 8 Echo
+  (ctx, a, t) => {
+    for (const lag of [0, 0.13]) {
+      const p = (t - lag) / 0.5;
+      if (p <= 0 || p >= 1) continue;
+      ctx.save();
+      ctx.translate(a.x + a.w / 2, a.y);
+      ctx.scale(1 + 0.9 * p, 1 + 0.9 * p);
+      ctx.globalAlpha = (1 - p) * 0.9;
+      ctx.lineWidth = 2.5 / (1 + 0.9 * p);
+      ctx.strokeStyle = a.color;
+      ctx.strokeText(a.text, -a.w / 2, 0);
+      ctx.restore();
+    }
+    plain(ctx, a.text, a.x, a.y, mix(a.color, '#ffffff', Math.exp(-6 * t) * 0.6));
+  },
+  // 9 Sparks
+  (ctx, a, t) => {
+    plain(ctx, a.text, a.x, a.y, mix(a.color, '#ffffff', Math.exp(-7 * t) * 0.8));
+    for (let n = 0; n < 16; n++) {
+      const life = 0.45 + rnd(n) * 0.35;
+      if (t >= life) continue;
+      const ang = -Math.PI / 2 + (rnd(n + 40) - 0.5) * 2.6, v = 90 + rnd(n + 80) * 130;
+      const x = a.x + rnd(n + 20) * a.w + Math.cos(ang) * v * t;
+      const y = a.y + Math.sin(ang) * v * t + 420 * t * t;
+      const s = (3 + rnd(n + 60) * 5) * (1 - t / life);
+      ctx.fillStyle = INK; ctx.fillRect(x - s / 2 - 1.5, y - s / 2 - 1.5, s + 3, s + 3);
+      ctx.fillStyle = n % 3 ? a.color : '#ffffff'; ctx.fillRect(x - s / 2, y - s / 2, s, s);
+    }
+  },
+  // 10 Stamp
+  (ctx, a, t) => {
+    const p = clamp(t / 0.13, 0, 1);
+    const hit = t - 0.13;
+    plain(ctx, a.text, a.x, a.y, hit > 0 ? mix(a.color, '#ffffff', Math.exp(-8 * hit)) : a.color, {
+      scale: 2.3 - 1.3 * p * p, alpha: 0.25 + 0.75 * p, dy: hit > 0 ? 3 * Math.sin(60 * hit) * Math.exp(-12 * hit) : 0,
+    });
+    const q = hit / 0.28;
+    if (q > 0 && q < 1) {
+      ctx.save();
+      ctx.globalAlpha = 1 - q;
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) for (const tilt of [-0.55, 0, 0.55]) {
+        const ox = side < 0 ? a.x - 8 : a.x + a.w + 8;
+        const r0 = 4 + 10 * q, r1 = 12 + 18 * q;
+        const cx = Math.cos(tilt) * side, cy = Math.sin(tilt);
+        ctx.strokeStyle = INK; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(ox + cx * r0, a.y + cy * r0); ctx.lineTo(ox + cx * r1, a.y + cy * r1); ctx.stroke();
+        ctx.strokeStyle = a.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(ox + cx * r0, a.y + cy * r0); ctx.lineTo(ox + cx * r1, a.y + cy * r1); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  },
+];
+
+const tiles = CONCEPTS.map(([name, says], k) => {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const canvas = document.createElement('canvas');
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.innerHTML = `<b>${k + 1} · ${name}</b><span>${says}</span>`;
+  cell.append(canvas, cap);
+  document.getElementById('grid').append(cell);
+  return ctx;
+});
+
+let clock = 0, last = performance.now();
+function frame(now) {
+  clock += Math.min(0.05, (now - last) / 1000) * speed;
+  last = now;
+  tiles.forEach((ctx, k) => {
+    // Staggered a little so the tiles do not all fire on the same beat.
+    const time = clock + k * 0.21;
+    const round = ROUNDS[Math.floor(time / PERIOD) % ROUNDS.length];
+    const t = time % PERIOD;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    if (bright) { g.addColorStop(0, '#f2b98a'); g.addColorStop(1, '#c9764a'); } else { g.addColorStop(0, '#4a3350'); g.addColorStop(1, '#2a2030'); }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.font = FONT;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.lineJoin = 'round';
+    const widths = round.names.map(([n]) => ctx.measureText(n).width);
+    let x = (W - widths[0] - widths[1] - 16) / 2;
+    const items = round.names.map(([text, rarity], i) => { const it = { text, color: RARITY[rarity], x, y: H / 2 + 4, w: widths[i] }; x += widths[i] + 16; return it; });
+    items.forEach((it, i) => { if (i !== round.on) plain(ctx, it.text, it.x, it.y, it.color); });
+    DRAW[k](ctx, items[round.on], t);
+  });
+  requestAnimationFrame(frame);
+}
+document.getElementById('slow').onclick = (e) => { speed = speed === 1 ? 0.3 : 1; e.target.classList.toggle('on', speed !== 1); };
+document.getElementById('bg').onclick = (e) => { bright = !bright; e.target.classList.toggle('on', bright); };
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(frame));
+</script>
+</body>
+</html>

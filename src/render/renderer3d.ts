@@ -369,7 +369,8 @@ export class MatchRenderer3D {
   }
 
   protected buildSparks(): void {
-    const mat = new THREE.MeshBasicMaterial();
+    // Part see-through: a cloud of sparks tints what is behind it and does not cover it.
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false });
     mat.color.setScalar(1.6); // over-bright, so sparks bloom
     this.sparkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, SPARKS);
     this.sparkMesh.frustumCulled = false;

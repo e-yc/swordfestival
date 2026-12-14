@@ -158,6 +158,9 @@ export class DuelAudio {
       case 'deflect':
         this.play('deflect', { pan, rate: 1 + Math.min(e.rally, 5) * 0.06 });
         break;
+      case 'airdodge':
+        this.play('dodge', { pan, rate: 1.25 });
+        break;
       case 'dodge':
         this.play('dodge', { pan });
         break;
