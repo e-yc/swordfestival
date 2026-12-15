@@ -710,8 +710,17 @@ const PETAL = 0xff9ac8;
 /** A colour for each modifier, for the motes that stream off a sword that holds it. */
 /** The colour a relic's name is written in, by how rare it is. */
 const RARITY_COLOUR = { common: 0xd5dbe3, rare: 0x58b0ff, epic: 0xc77dff, legendary: 0xffa62b } as const;
+// The air dodge: pulled in tight for the turn, then thrown open at the end of it.
+const DODGE_TUCK: Partial<Pose> = { armR: 1.9, wrist: 1.1, armL: 1.9, elbowR: 0.9, elbowL: 0.9, legL: 1.5, kneeL: 1.6, legR: 1.3, kneeR: 1.7, head: -0.3 };
+const DODGE_OPEN: Partial<Pose> = { armR: 2.5, armRx: 1.0, wrist: 0.2, armL: 2.4, armLx: 1.0, elbowR: 0, elbowL: 0, legL: 0.9, kneeL: 0.3, legLx: 0.35, legR: -0.7, kneeR: 0.6, legRx: 0.35, head: 0.2 };
+const HUD_CHUNK = 0.6; // seconds a piece knocked out of the health bar takes to drop away
+const HUD_LOW = 30; // health under which the bar pulses red
 const MOD_WAVE_HOP = 0.15; // seconds one letter of a relic's name takes to hop when the relic goes off
 const MOD_WAVE_LAG = 0.018; // and how long after the letter before it
+const WORN_SCALE = 1.9; // worn relics are drawn this much bigger than their place says: they have to read at fight distance
+const WORN_MIN = 34; // and none smaller than this
+const WORN_GLOW = 1.3; // how bright a worn relic is at rest: just over the bloom's threshold
+const WORN_POP = 0.45; // seconds a worn relic swells and flashes for when it goes off or is first put on
 const rarityColour = (id: string): number => (id in MODS ? RARITY_COLOUR[rarityOf(id as ModId)] : CREAM);
 const MOD_COLOUR: Record<string, number> = {
   twin: 0xfff2a8, homing: 0xff7ad8, ricochet: 0x9affc8, wide: 0xffc04a, quickdraw: 0xffffff, spellblade: 0xb48aff,
@@ -1020,6 +1029,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 interface Rig {
   /** How this figure is turning over in the air on its current flight: rates about three axes, and a phase for the limbs. */
   tum?: { pitch: number; roll: number; yaw: number; ph: number; t: number; on: boolean };
+  /** An air dodge in progress: the pose the figure was in when it went out, and where its flip and its roll are to end. */
+  dodge?: { from: Pose; leanTo: number; rollTo: number };
   parts: FighterParts;
   root: THREE.Group;
   body: THREE.Group;
@@ -1242,6 +1253,8 @@ export class DuelRenderer extends MatchRenderer3D {
   });
   private lag = [MAX_HP, MAX_HP]; // HP as the bar shows it: trails the real value after a hit
   private lagHold = [0, 0];
+  /** What the bars are reacting to, by side: the last hit taken, the pieces of health knocked out and still falling, the last energy gained. */
+  private hudFx = [0, 1].map(() => ({ hit: 9, dmg: 0, hp: MAX_HP, gain: 9, got: 0, meter: 0, chunks: [] as { a: number; b: number; t: number }[] }));
   /** Where the art close-up is looking, eased so a blink is swung to and not cut to. */
   private readonly artAt = new THREE.Vector3();
   private catchUp = 0; // 1 just after the low shot ends, fading out: lets the steady camera pull back quickly
@@ -1821,6 +1834,8 @@ export class DuelRenderer extends MatchRenderer3D {
   private artUlt = false;
   /** The close-up is of an exchange between the two, not of one fighter: frame both, hide neither. */
   private artDuo = false;
+  /** The close-up is of an air dodge: the way they are slipping (the fight's own angle), or null. */
+  private artSlip: number | null = null;
   private artSlow = ART_SLOW; // how fast the fight runs during this close-up
   private artBy: Side = 0;
   private artOn = false;
@@ -1834,6 +1849,9 @@ export class DuelRenderer extends MatchRenderer3D {
   private artQuick = false;
   /** The tilt-shift: how far in the art's cut-in is, how far in the other close shots are, and the sharp band's place and direction as eased. */
   private artKNow = 0;
+  /** The winner's shot at the end: 0 until the loser is down and the pose begins, then up to 1 as the lens comes in. */
+  private winK = 0;
+  private endK = 0; // the victory card coming up, 0 to 1
   /** A repeat's card stays up a moment after its short close-up is over, to be read: how long it will, and how long it has left. */
   private cardStay = 0;
   private cardLeft = 0;
@@ -1884,6 +1902,7 @@ export class DuelRenderer extends MatchRenderer3D {
     this.ghosted.clear(); // those materials went with the last fight
     this.intro = 1;
     this.sinceKill = -1;
+    this.winK = this.endK = 0;
     this.camReady = false;
     this.hudKey = '';
     this.combo = [{ n: 0, t: 0 }, { n: 0, t: 0 }];
@@ -1894,6 +1913,7 @@ export class DuelRenderer extends MatchRenderer3D {
     }
     this.lag = [MAX_HP, MAX_HP];
     this.lagHold = [0, 0];
+    this.hudFx = [0, 1].map(() => ({ hit: 9, dmg: 0, hp: MAX_HP, gain: 9, got: 0, meter: 0, chunks: [] }));
     for (const o of this.tagRoot.children) {
       const m = (o as THREE.Sprite).material;
       if (!m.userData.sharedMap) m.map?.dispose();
@@ -2302,6 +2322,7 @@ export class DuelRenderer extends MatchRenderer3D {
     this.artLen = hold;
     this.artUlt = false;
     this.artDuo = true;
+    this.artSlip = null;
     this.artBy = by;
     this.artCard.paint((ctx, w) => {
       ctx.textAlign = 'center';
@@ -2588,6 +2609,7 @@ export class DuelRenderer extends MatchRenderer3D {
           this.ring(f.x, f.y, color, 300);
           break;
         }
+        this.artSlip = null;
         this.artWait = ART_WAIT;
         this.artCine = 0;
         // The first time a fighter uses their art (and their ultimate) it is introduced: the bars, its name, what it
@@ -3362,13 +3384,31 @@ case 'rule': {
       case 'airdodge': {
         // Gone from where the blow lands: a copy left hanging there, a flash, and a streak off to the side.
         const who = d.swords[e.fighter];
+        {
+          // It starts from however the figure is at this instant, and goes on the way it was already
+          // turning: over backward if they were on their back, forward if not, and rolling toward
+          // the side they are slipping to.
+          const rig = this.rigs[e.fighter];
+          const from: Pose = { ...rig.pose, lean: wrap(rig.pose.lean), roll: wrap(rig.pose.roll) };
+          const back = from.lean < -0.2;
+          const side = Math.sin(e.ang - (rig.face ?? e.ang)) >= 0 ? 1 : -1;
+          rig.dodge = { from, leanTo: 0.15 + (back ? -1 : 1) * Math.PI * 2, rollTo: -side * Math.PI * 2 };
+          rig.pose.lean = from.lean;
+          rig.pose.roll = from.roll;
+        }
         this.ghost(this.rigs[e.fighter], 0.95);
+        this.ring(e.x, e.y, col(e.fighter), 300, e.z + CHEST);
+        this.burst(e.x, e.y, e.z + CHEST, 10, col(e.fighter), 520);
         this.star(e.x, e.y, e.z + CHEST, 300, CREAM);
         this.streak(e.x, e.y, e.z + CHEST, e.x + Math.cos(e.ang) * 260, e.y + Math.sin(e.ang) * 260, e.z + CHEST, col(e.fighter), 30);
         this.callout('AIR DODGE', e.x, e.y, col(e.fighter), 0.7, e.z + 140);
-        this.moment(e.fighter, 'Air Dodge', who.name, who.color, `Slips sideways out of the string in mid-air. ${d.swords[e.attacker].name} cuts through nothing.`, 1.0, 0.32);
+        if (e.greedy) this.moment(e.fighter, 'Air Dodge', who.name, who.color, `Nothing was coming. Dodges anyway to get down sooner, and is wide open on the way.`, 0.6, 0.35);
+        else this.moment(e.fighter, 'Air Dodge', who.name, who.color, `Slips sideways out of the string in mid-air. ${d.swords[e.attacker].name} cuts through nothing.`, 0.85, 0.3);
         // On the one who got out, alone: close, at their height, for the length of the tuck and turn.
-        if (this.artBy === e.fighter && this.artWait > 0) this.artDuo = false;
+        if (this.artBy === e.fighter && this.artWait > 0) {
+          this.artDuo = false;
+          this.artSlip = e.ang;
+        }
         break;
       }
       case 'dodge': {
@@ -3525,21 +3565,47 @@ case 'rule': {
   showDuelEnd(d: Duel): void {
     if (d.winner === null || this.endCard.mesh.visible) return;
     const w = d.swords[d.winner];
-    this.endCard.paint((ctx, cw, ch) => {
-      ctx.fillStyle = 'rgba(23, 19, 43, 0.88)';
-      ctx.fillRect(0, 0, cw, ch);
-      ctx.fillStyle = css(GOLD);
-      ctx.fillRect(0, 0, cw, 4);
-      ctx.fillRect(0, ch - 4, cw, 4);
+    // Set like an art's card, with no box behind it: the soft, darkened picture is the backing.
+    const left = Math.max(1, Math.ceil(d.fighters[d.winner].hp));
+    this.endCard.paint((ctx, cw) => {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = css(w.color);
-      ctx.font = display(77);
-      ctx.fillText(w.name, cw / 2, ch * 0.38, cw - 80);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = css(INK);
+      // A gold rule either side of the sword's name.
+      ctx.font = text(30, 800);
+      const nameW = ctx.measureText(w.name).width;
+      for (const side of [-1, 1]) {
+        const x0 = cw / 2 + side * (nameW / 2 + 22);
+        ctx.beginPath();
+        ctx.moveTo(x0, 30);
+        ctx.lineTo(x0 + side * 150, 30);
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = css(INK);
+        ctx.stroke();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = css(GOLD);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = css(INK);
+      ctx.lineWidth = 6;
       ctx.fillStyle = css(CREAM);
-      ctx.font = display(34);
-      ctx.fillText('takes the match', cw / 2, ch * 0.75, cw - 80);
+      ctx.strokeText(w.name, cw / 2, 30);
+      ctx.fillText(w.name, cw / 2, 30);
+      ctx.font = display(118);
+      ctx.lineWidth = 16;
+      ctx.strokeText('VICTORY', cw / 2, 128, cw - 80);
+      ctx.fillStyle = css(w.color);
+      ctx.fillText('VICTORY', cw / 2, 128, cw - 80);
+      ctx.font = text(32, 700);
+      ctx.lineWidth = 7;
+      const says = `${left} health left  ·  ${Math.round(d.time)} seconds`;
+      ctx.strokeText(says, cw / 2, 232);
+      ctx.fillStyle = css(CREAM);
+      ctx.fillText(says, cw / 2, 232);
     });
+    this.endK = 0;
+    (this.endCard.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
     this.endCard.mesh.visible = true;
   }
 
@@ -4200,7 +4266,13 @@ case 'rule': {
     const rig = this.rigs[i];
     if (!rig) return;
     if (w.key === key && (w.items.length === 0 || w.items[0].parent !== null) && (w.items.length > 0 || key === '')) return;
-    for (const o of w.items) o.parent?.remove(o);
+    for (const o of w.items) {
+      o.parent?.remove(o);
+      for (const m of o.userData.mats as THREE.Material[]) m.dispose();
+    }
+    // A relic just put on swells and flashes once, and its name ripples in the row.
+    const had = w.key.split(',');
+    if (w.key !== '' || key.split(',').length === 1) for (const id of d.mods[i]) if (!had.includes(id)) this.modFired[i][id] = 0;
     w.items = [];
     w.key = key;
     for (const id of d.mods[i]) {
@@ -4210,12 +4282,27 @@ case 'rule': {
       if (id === 'emberboots') spots.push([rig.parts.kneeR, 1]);
       for (const [part] of spots) {
         // Its picture if it has one, otherwise a plain block in its colour.
-        let item: THREE.Object3D | null = buildRelicArt(id, place.size);
-        if (!item) {
-          item = new THREE.Mesh(this.bitGeo, this.hdrShared(MOD_COLOUR[id] ?? CREAM));
-          item.scale.setScalar(place.size * 0.5);
+        const tall = Math.max(WORN_MIN, place.size * WORN_SCALE);
+        let made: THREE.Object3D | null = buildRelicArt(id, tall);
+        if (!made) {
+          made = new THREE.Mesh(this.bitGeo, new THREE.MeshBasicMaterial({ color: MOD_COLOUR[id] ?? CREAM }));
+          made.scale.setScalar(tall * 0.5);
         }
-        item.position.set(...place.at);
+        // Its own paint, so it can flash by itself.
+        const mats: THREE.MeshBasicMaterial[] = [];
+        made.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          const own = (m.material as THREE.MeshBasicMaterial).clone();
+          m.material = own;
+          mats.push(own);
+        });
+        const item = new THREE.Group();
+        item.add(made);
+        item.userData = { id, mats, base: mats.map((m) => m.color.clone()) };
+        // Bigger, so further out from the body: it should stand proud of it, not sink in.
+        const out = 1 + (tall - place.size) / 90;
+        item.position.set(place.at[0] * out, place.at[1], place.at[2] * out);
         if (place.turn) item.rotation.set(...place.turn);
         part.add(item);
         w.items.push(item);
@@ -4244,6 +4331,15 @@ case 'rule': {
   /** Spirit blades circling their fighter, points up. */
   private orbit(d: Duel, i: Side, f: DuelFighter): void {
     this.wear(d, i);
+    // A worn relic that has just gone off, or just been put on, swells and flashes white.
+    for (const item of this.worn[i].items) {
+      const t = this.modFired[i][item.userData.id as string];
+      const k = t === undefined ? 0 : Math.max(0, 1 - t / WORN_POP);
+      item.scale.setScalar(1 + 0.9 * k * k);
+      const mats = item.userData.mats as THREE.MeshBasicMaterial[];
+      const base = item.userData.base as THREE.Color[];
+      mats.forEach((m, n) => m.color.copy(base[n]).multiplyScalar(WORN_GLOW + 3 * k * k).addScalar(0.6 * k));
+    }
     // (Relics used to circle overhead; they are worn on the body now, so nothing circles.)
     const held: typeof d.mods[0] = [];
     const size = this.fxState[i].size;
@@ -5178,10 +5274,23 @@ case 'rule': {
         rate = 60;
         break;
       case 'fall':
-        if (f.rt.adT > 0) {
-          // The air dodge: tucked tight, one quick turn over.
-          const q = 1 - f.rt.adT / AIR_DODGE_TIME;
-          Object.assign(p, { lean: smooth(q) * Math.PI * 2, twist: 0, armR: 1.9, wrist: 1.0, armL: 1.9, legL: 1.5, kneeL: 1.4, legR: 1.3, kneeR: 1.5, bodyY: 0 });
+        if (f.rt.adT > 0 && rig.dodge) {
+          // The air dodge. From the pose they were caught in, the limbs snap in tight; the body
+          // goes over once and rolls once, fast at first and settling; and at the end they throw
+          // themselves open, sword out, before the drop.
+          const q = clamp(1 - f.rt.adT / AIR_DODGE_TIME, 0, 1);
+          const { from, leanTo, rollTo } = rig.dodge;
+          const tuck = smooth(clamp(q / 0.18, 0, 1));
+          const open = smooth(clamp((q - 0.62) / 0.38, 0, 1));
+          for (const k of POSE_KEYS) {
+            const tight = DODGE_TUCK[k] ?? REST[k];
+            const held = from[k] + (tight - from[k]) * tuck;
+            p[k] = held + ((DODGE_OPEN[k] ?? held) - held) * open;
+          }
+          const e = 1 - (1 - q) ** 2.4;
+          p.lean = from.lean + (leanTo - from.lean) * e;
+          p.roll = from.roll + (rollTo - from.roll) * e;
+          p.bodyY = 0;
           rate = 1000;
           break;
         }
@@ -5354,6 +5463,12 @@ case 'rule': {
       else rig.face += wrap(want - rig.face) * Math.min(1, dt * (f.state === 'run' ? 16 : 26));
 
       rig.parryT += dt;
+      if (rig.dodge && !(f.state === 'fall' && f.rt.adT > 0)) {
+        // The air dodge is over: a whole turn is no turn, so the figure does not unwind it.
+        rig.pose.lean = wrap(rig.pose.lean);
+        rig.pose.roll = wrap(rig.pose.roll);
+        rig.dodge = undefined;
+      }
       const { p: target, rate } = this.poseFor(d, i, f, rig, victory);
       const cur = rig.pose;
       if (Math.abs(target.lean + Math.PI / 2) < 0.01 && cur.lean < -3) cur.lean = -Math.PI / 2; // stop tumbling flat
@@ -5535,9 +5650,10 @@ case 'rule': {
         } else if (lunging || f.state === 'dodge' || charging || (f.state === 'fall' && f.rt.adT > 0)) {
           rig.ghostT -= dt;
           if (rig.ghostT <= 0) {
-            const rolling = f.state === 'dodge' || f.state === 'fall'; // a roll is slower than a pass: fewer, fainter copies
-            rig.ghostT = charging ? 0.07 : rolling ? 0.06 : 0.022;
-            this.ghost(rig, charging ? 0.22 : rolling ? 0.28 : 0.55);
+            const slipping = f.state === 'fall'; // the air dodge: copies close together, each one a different point of the turn
+            const rolling = f.state === 'dodge';
+            rig.ghostT = charging ? 0.07 : rolling ? 0.06 : slipping ? 0.032 : 0.022;
+            this.ghost(rig, charging ? 0.22 : rolling ? 0.28 : slipping ? 0.34 : 0.55);
           }
         } else rig.ghostT = 0;
         // Skid dust while being driven back.
@@ -5576,6 +5692,24 @@ case 'rule': {
       if (this.lagHold[i] > 0) this.lagHold[i] -= real;
       else this.lag[i] = Math.max(hp, this.lag[i] - 45 * real);
       if (hp > this.lag[i]) this.lag[i] = hp;
+      // What the bars have to react to. A slow drain is not a hit; anything of half a point or more is.
+      const fx = this.hudFx[i];
+      fx.hit += real;
+      fx.gain += real;
+      for (const c of fx.chunks) c.t += real;
+      if (fx.chunks.length && fx.chunks[0].t >= HUD_CHUNK) fx.chunks = fx.chunks.filter((c) => c.t < HUD_CHUNK);
+      if (hp < fx.hp - 0.5) {
+        fx.dmg = fx.hit < 0.5 ? fx.dmg + (fx.hp - hp) : fx.hp - hp; // quick hits one after another add up into one number
+        fx.chunks.push({ a: hp, b: fx.hp, t: 0 });
+        fx.hit = 0;
+        fx.hp = hp;
+      } else if (hp > fx.hp || fx.hit > 0.3) fx.hp = hp;
+      const energy = d.fighters[i].meter;
+      if (energy > fx.meter + 0.5) {
+        fx.got = energy - fx.meter;
+        fx.gain = 0;
+      }
+      fx.meter = energy;
     }
     this.updateHud(d);
     for (const m of this.motes) {
@@ -5624,7 +5758,14 @@ case 'rule': {
     (this.artCard.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, cardK * 1.5);
     this.artCard.mesh.position.y = 166 - (1 - cardK) * 60;
     this.header.mesh.visible = false;
-    this.hud.mesh.visible = this.modCard.mesh.visible = artK < 0.3 || this.artQuick;
+    this.hud.mesh.visible = this.modCard.mesh.visible = (artK < 0.3 || this.artQuick) && this.winK < 0.25;
+    // The victory card rises into place under the winner and stays.
+    if (this.endCard.mesh.visible) {
+      this.endK = Math.min(1, this.endK + real / 0.45);
+      const k = 1 - (1 - this.endK) ** 3;
+      (this.endCard.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k * 1.5);
+      this.endCard.mesh.position.y = 250 - (1 - k) * 70;
+    }
     this.updateCards(real, Math.max(artK, this.cineK, cardK));
     this.artKNow = artK;
     // A pickup's description: held, then faded out, which means repainting the card as it goes.
@@ -5905,8 +6046,8 @@ case 'rule': {
       return [Math.ceil(f.hp), Math.round(this.lag[i]), Math.floor(f.meter / 2), Math.floor(f.ultMeter / 2), d.tiers[i], need ? Math.floor((d.wake[i] / need) * 60) : 60, hits(i)].join(',');
     };
     const key = `${part(0)}|${part(1)}`;
-    if (key === this.hudKey) return;
-    this.hudKey = key;
+    void this.hudKey;
+    this.hudKey = key; // the bars move between changes now (a sheen, a pulse, pieces falling), so they are drawn every frame
     void a;
     void b;
     this.hud.paint((ctx, full) => {
@@ -5923,7 +6064,20 @@ case 'rule': {
          * One bar: a slanted slab that fills from the centre of the screen outward, with a
          * sheen along the top, a cream edge, and optionally a notch at some mark along it.
          */
-        const bar = (x: number, y: number, wide: number, tall: number, frac: number, color: string, opts: { lag?: number; notch?: number; lit?: boolean } = {}) => {
+        const at = (x: number, wide: number, k: number) => (left ? x + wide * (1 - k) : x + wide * k); // where along a bar a fraction sits
+        const piece = (x: number, y: number, wide: number, tall: number, from: number, to: number) => {
+          const lean = tall * 0.5 * (left ? 1 : -1);
+          const p0 = at(x, wide, left ? to : from);
+          const p1 = at(x, wide, left ? from : to);
+          ctx.beginPath();
+          ctx.moveTo(p0 + lean, y);
+          ctx.lineTo(p1 + lean, y);
+          ctx.lineTo(p1, y + tall);
+          ctx.lineTo(p0, y + tall);
+          ctx.closePath();
+        };
+        type BarOpts = { lag?: number; notch?: number; lit?: boolean; notchLit?: boolean; edge?: string; glow?: string; glowSize?: number; over?: (k: number, x: number, wide: number) => void };
+        const bar = (x: number, y: number, wide: number, tall: number, frac: number, color: string, opts: BarOpts = {}) => {
           const lean = tall * 0.5 * (left ? 1 : -1);
           const slab = (from: number, to: number) => {
             // from/to are 0..1 along the bar, measured from the centre of the screen outward
@@ -5955,18 +6109,35 @@ case 'rule': {
             sheen.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
             ctx.fillStyle = sheen;
             ctx.fill();
+            if (opts.over) {
+              ctx.save();
+              slab(0, k);
+              ctx.clip();
+              opts.over(k, x, wide);
+              ctx.restore();
+            }
           }
           if (opts.notch !== undefined) {
             const nx = left ? x + wide * (1 - opts.notch) : x + wide * opts.notch;
             ctx.beginPath();
             ctx.moveTo(nx + lean, y);
             ctx.lineTo(nx, y + tall);
-            ctx.strokeStyle = css(INK);
-            ctx.lineWidth = 3;
+            ctx.strokeStyle = opts.notchLit ? '#ffffff' : css(INK);
+            ctx.lineWidth = opts.notchLit ? 4 : 3;
             ctx.stroke();
           }
+          if (opts.glow) {
+            ctx.save();
+            ctx.shadowColor = opts.glow;
+            ctx.shadowBlur = opts.glowSize ?? 18;
+            slab(0, 1);
+            ctx.strokeStyle = opts.glow;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.restore();
+          }
           slab(0, 1);
-          ctx.strokeStyle = css(CREAM);
+          ctx.strokeStyle = opts.edge ?? css(CREAM);
           ctx.lineWidth = tall > 20 ? 3 : 2;
           ctx.stroke();
         };
@@ -5974,7 +6145,7 @@ case 'rule': {
          * The two meters share one row under the health bar, each with its name written on
          * it: the ultimate by the centre of the screen, the art outside it.
          */
-        const gauge = (inner: boolean, name: string, frac: number, color: string, opts: { notch?: number; lit?: boolean } = {}) => {
+        const gauge = (inner: boolean, name: string, frac: number, color: string, opts: BarOpts = {}, nameColor?: string, nameScale = 1) => {
           const wide = (bw - 16) / 2;
           const x = inner === left ? x0 + wide + 16 : x0;
           const y = 56;
@@ -5986,34 +6157,184 @@ case 'rule': {
           ctx.lineWidth = 5;
           ctx.strokeStyle = css(INK);
           const tx = left ? x + 18 : x + wide - 18;
-          ctx.strokeText(name, tx, y + 13);
-          ctx.fillStyle = opts.lit ? '#ffffff' : css(CREAM);
-          ctx.fillText(name, tx, y + 13);
+          ctx.save();
+          ctx.translate(tx, y + 13);
+          ctx.scale(nameScale, nameScale);
+          ctx.strokeText(name, 0, 0);
+          ctx.fillStyle = nameColor ?? (opts.lit ? '#ffffff' : css(CREAM));
+          ctx.fillText(name, 0, 0);
+          ctx.restore();
         };
 
         // Health: the big one. Damage just taken lingers in white before it drains, so the
         // size of a combo is still visible after it lands.
         const hp = Math.max(0, f.hp) / MAX_HP;
-        bar(x0, 8, bw, 38, hp, css(s.color), { lag: this.lag[i] / MAX_HP });
+        // How it moves: it rattles on a hit; the health knocked out breaks off and drops away; bits
+        // fly off the cut end; the damage floats up as a number; a bright edge rides the end of
+        // the health and a sheen runs along it; and under 30 it pulses red.
+        const fx = this.hudFx[i];
+        const t = fx.hit;
+        const now = performance.now() / 1000;
+        const out = left ? -1 : 1; // which way is away from the centre of the screen
+        const lean = left ? 1 : -1;
+        const low = f.hp > 0 && f.hp < HUD_LOW;
+        const beat = 0.5 + 0.5 * Math.sin(now * 11);
+        const top = 8;
+        const tall = 38;
+        const cut = at(x0, bw, hp) + tall * 0.25 * lean;
+        ctx.save();
+        if (t < 0.28) ctx.translate(Math.sin(t * 95) * (3 + fx.dmg * 0.4) * (1 - t / 0.28), Math.cos(t * 70) * 1.5 * (1 - t / 0.28));
+        bar(x0, top, bw, tall, hp, css(s.color), {
+          edge: low ? `rgb(255,${Math.round(90 + 150 * beat)},${Math.round(70 + 150 * beat)})` : undefined,
+          glow: low ? '#ff3355' : undefined,
+          glowSize: 8 + 16 * beat,
+          over: (k) => {
+            const band = (bx: number, wide: number, alpha: number) => {
+              ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+              ctx.beginPath();
+              ctx.moveTo(bx + 30, top);
+              ctx.lineTo(bx + 30 + wide, top);
+              ctx.lineTo(bx - 10 + wide, top + tall);
+              ctx.lineTo(bx - 10, top + tall);
+              ctx.fill();
+            };
+            // The standing light on the end of the health.
+            const ex = at(x0, bw, k);
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.beginPath();
+            ctx.moveTo(ex + tall * 0.5 * lean, top);
+            ctx.lineTo(ex + tall * 0.5 * lean - out * 7, top);
+            ctx.lineTo(ex - out * 7, top + tall);
+            ctx.lineTo(ex, top + tall);
+            ctx.fill();
+            // On a hit, a sheen from the centre out to it; between hits, a faint one drifting by.
+            const p = t / 0.4;
+            if (p < 1) band(at(x0, bw, k * p), 28, 0.7 * (1 - p * 0.5));
+            band(at(x0, bw, (((now * 0.35 + (left ? 0 : 0.5)) % 1) * 1.6 - 0.3)), 18, 0.22);
+          },
+        });
+        for (const c of fx.chunks) {
+          // The health just knocked out: it comes loose, tips, and drops out of the bar, gone before it has fallen far.
+          const p = c.t / HUD_CHUNK;
+          const mid = at(x0, bw, (c.a + c.b) / 2 / MAX_HP);
+          ctx.save();
+          ctx.translate(mid, top + tall / 2 + 260 * p * p);
+          ctx.rotate(out * 0.9 * p);
+          ctx.translate(-mid, -(top + tall / 2));
+          ctx.globalAlpha = (1 - p) ** 1.8;
+          piece(x0, top, bw, tall, c.a / MAX_HP, c.b / MAX_HP);
+          ctx.fillStyle = c.t < 0.08 ? '#ffffff' : css(s.color);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fill();
+          ctx.strokeStyle = css(CREAM);
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.lineJoin = 'round';
         ctx.textBaseline = 'middle';
         ctx.strokeStyle = css(INK);
-        ctx.fillStyle = css(CREAM);
         ctx.font = text(32, 800);
         ctx.lineWidth = 6;
         ctx.textAlign = left ? 'right' : 'left';
-        ctx.strokeText(String(Math.max(0, Math.ceil(f.hp))), left ? x0 + bw - 14 : x0 + 14, 28);
-        ctx.fillText(String(Math.max(0, Math.ceil(f.hp))), left ? x0 + bw - 14 : x0 + 14, 28);
+        {
+          // The number bumps as it changes, and beats when health is low.
+          const bump = t < 0.4 ? 1 + 0.45 * Math.exp(-9 * t) : low ? 1 + 0.12 * beat : 1;
+          const nx = left ? x0 + bw - 14 : x0 + 14;
+          ctx.save();
+          ctx.translate(nx - 22 * lean, 28);
+          ctx.scale(bump, bump);
+          ctx.strokeText(String(Math.max(0, Math.ceil(f.hp))), 22 * lean, 0);
+          ctx.fillStyle = low ? '#ffd0d0' : t < 0.15 ? '#ffffff' : css(CREAM);
+          ctx.fillText(String(Math.max(0, Math.ceil(f.hp))), 22 * lean, 0);
+          ctx.restore();
+        }
+        ctx.fillStyle = css(CREAM);
         ctx.font = text(18, 800);
         ctx.lineWidth = 5;
         ctx.textAlign = left ? 'left' : 'right';
         ctx.strokeText('HP', left ? x0 + 30 : x0 + bw - 30, 28);
         ctx.fillText('HP', left ? x0 + 30 : x0 + bw - 30, 28);
+        ctx.restore();
+        if (t < 0.75 && fx.dmg > 0) {
+          // Bits off the cut end, more for a bigger hit.
+          const n = 6 + Math.round(fx.dmg * 0.6);
+          const hash = (q: number) => {
+            const v = Math.sin(q * 127.1 + 311.7) * 43758.5453;
+            return v - Math.floor(v);
+          };
+          for (let q = 0; q < n; q++) {
+            const life = 0.4 + hash(q) * 0.35;
+            if (t >= life) continue;
+            const ang = (hash(q + 30) - 0.5) * 2.2 + (out > 0 ? 0 : Math.PI);
+            const v = 120 + hash(q + 60) * 240;
+            const px = cut + Math.cos(ang) * v * t;
+            const py = top + tall * hash(q + 90) + Math.sin(ang) * v * t * 0.6 - 60 * t + 520 * t * t;
+            const sz = (4 + hash(q + 120) * 7) * (1 - t / life);
+            ctx.fillStyle = css(INK);
+            ctx.fillRect(px - sz / 2 - 1.5, py - sz / 2 - 1.5, sz + 3, sz + 3);
+            ctx.fillStyle = q % 3 === 0 ? '#ffffff' : css(s.color);
+            ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+          }
+        }
+        if (t < 0.8 && fx.dmg >= 1) {
+          // The damage, floating up under the cut end.
+          const p = t / 0.8;
+          const grow = 1 + 0.5 * Math.exp(-10 * t);
+          ctx.save();
+          ctx.globalAlpha = 1 - p * p * p;
+          ctx.translate(clamp(cut, x0 + 40, x0 + bw - 40), 114 - 26 * (1 - (1 - p) ** 2));
+          ctx.scale(grow, grow);
+          ctx.font = display(26);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = css(INK);
+          ctx.strokeText(`-${Math.round(fx.dmg)}`, 0, 0);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`-${Math.round(fx.dmg)}`, 0, 0);
+          ctx.restore();
+        }
 
         // The three resources, each named: energy (with a notch where the art can be paid
         // for), the ultimate gauge, and progress toward the sword's next form.
-        gauge(false, 'ART', f.meter / 100, css(GOLD), { notch: kit.cost / 100, lit: false });
-        gauge(true, f.ultMeter >= 100 ? 'ULTIMATE READY' : 'ULTIMATE', f.ultMeter / 100, css(kit.color), { lit: f.ultMeter >= 100 });
+        // The meters move too: energy gained flashes in, the art's mark lights once it can be paid
+        // for, and a ready ultimate runs with bright bands.
+        const can = f.meter >= kit.cost;
+        const ready = f.ultMeter >= 100;
+        const shine = 0.5 + 0.5 * Math.sin(now * 7);
+        gauge(false, 'ART', f.meter / 100, css(GOLD), {
+          notch: kit.cost / 100,
+          notchLit: can,
+          glow: can ? css(GOLD) : undefined,
+          glowSize: 6 + 10 * shine,
+          over: (k, gx, wide) => {
+            if (fx.gain >= 0.45) return;
+            const a0 = at(gx, wide, k);
+            const a1 = at(gx, wide, Math.max(0, k - fx.got / 100));
+            ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - fx.gain / 0.45)})`;
+            ctx.fillRect(Math.min(a0, a1) - 14, 56, Math.abs(a1 - a0) + 28, 24);
+          },
+        }, can ? '#fff3b0' : undefined, fx.gain < 0.3 ? 1 + 0.18 * (1 - fx.gain / 0.3) : 1);
+        gauge(true, ready ? 'ULTIMATE READY' : 'ULTIMATE', f.ultMeter / 100, css(kit.color), {
+          glow: ready ? css(kit.color) : undefined,
+          glowSize: 10 + 16 * shine,
+          over: (_k, gx, wide) => {
+            if (!ready) return;
+            ctx.fillStyle = 'rgba(255,255,255,0.62)';
+            const off = (now * 90) % 44;
+            for (let bx = gx - 60 + off; bx < gx + wide + 60; bx += 44) {
+              ctx.beginPath();
+              ctx.moveTo(bx + 18, 56);
+              ctx.lineTo(bx + 38, 56);
+              ctx.lineTo(bx + 20, 80);
+              ctx.lineTo(bx, 80);
+              ctx.fill();
+            }
+          },
+        }, ready ? '#ffffff' : undefined, ready ? 1 + 0.06 * shine : 1);
         const tier = d.tiers[i];
         const need = d.wakeNeed(i);
         const heat = need ? d.wake[i] / need : 1;
@@ -6282,6 +6603,15 @@ case 'rule': {
         }
         this.artYaw = nearest(facing + Math.PI / 2 + best * 0.65);
         this.artDir = best;
+        if (this.artSlip !== null) {
+          // An air dodge is watched from beside its path, a little ahead of it, from whichever
+          // side the camera is already nearer: they cross the frame and come on toward the lens.
+          const a = nearest(this.artSlip + 0.4);
+          const b = nearest(this.artSlip + Math.PI - 0.4);
+          const near = Math.abs(a - this.camYaw) <= Math.abs(b - this.camYaw);
+          this.artYaw = near ? a : b;
+          this.artDir = near ? 1 : -1;
+        }
       } else {
         this.roll = 0;
         this.unghost();
@@ -6339,6 +6669,16 @@ case 'rule': {
         shot.dist = 1060 + wide - 300 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 220 * Math.max(0, u - 0.8) * 5;
         shot.focus.y += 40 - 110 * ease;
         tilt = this.artDir * (0.3 - 0.55 * ease);
+      } else if (this.artSlip !== null) {
+        // The figure is turning over and over: the lens does not chase its face. It holds its
+        // side of the path, travels with them, and keeps room in the frame ahead of them.
+        const u = Math.min(1, age / this.artLen);
+        const lead = 130 * this.artBlend;
+        shot.focus.set(f.x - HALF + Math.cos(this.artSlip) * lead, 100 + Math.max(0, f.z), HALF - f.y - Math.sin(this.artSlip) * lead);
+        shot.yaw = this.artYaw + this.artDir * 0.22 * u; // drifting round toward their front as they come
+        shot.dist = 1080 - 120 * push;
+        shot.elev = 0.06 + 0.1 * u;
+        tilt = this.artDir * 0.14;
       } else {
         const want = this.artYaw + wrap(this.faceYaw(this.rigs[this.artBy]) + this.artDir * 0.6 - this.artYaw);
         this.artYaw += (want - this.artYaw) * (1 - Math.exp(-8 * real));
@@ -6552,11 +6892,15 @@ case 'rule': {
         rate = 10;
         shape = 5;
       } else {
+        // The winner's shot, in the same style as an art's close-up: the lens comes down and in,
+        // and everything off the winner goes soft.
+        this.winK = Math.min(1, this.winK + real / 1.1);
+        const k = smooth(this.winK);
         fx = w.x - HALF;
         fz = HALF - w.y;
-        fy = 110 + w.z;
-        dist = 1250;
-        elev = 0.3;
+        fy = 110 + w.z + 25 * k;
+        dist = 1250 - 370 * k;
+        elev = 0.3 - 0.15 * k;
         yaw = this.camYaw + (real * 0.35) / Math.max(1e-6, 1 - Math.exp(-yawRate * real)); // steady orbit
         rate = 3;
       }
@@ -6653,7 +6997,8 @@ case 'rule': {
     const cine = batCam || (midCam && stage !== 'track');
     this.cineK += ((cine ? 1 : 0) - this.cineK) * (1 - Math.exp(-(cine ? 9 : 7) * real));
     if (!cine && this.cineK < 0.01) this.cineK = 0;
-    const amt = Math.max(this.artKNow, this.cineK * 0.9);
+    const won = this.winK > 0 && d.winner !== null;
+    const amt = Math.max(this.artKNow, this.cineK * 0.9, won ? smooth(this.winK) * 0.9 : 0);
     const u = this.tiltPass.uniforms;
     this.tiltPass.enabled = amt > 0.01;
     if (amt <= 0.01) {
@@ -6671,7 +7016,7 @@ case 'rule': {
       let dx = 0.966;
       let dy = -0.258;
       let half = 0.15;
-      const two = this.cineK > this.artKNow || (this.artKNow > 0 && this.artDuo);
+      const two = !won && (this.cineK > this.artKNow || (this.artKNow > 0 && this.artDuo));
       if (two) {
         const a = uv(d.fighters[0], this.tmpV);
         const b = uv(d.fighters[1], this.tmpV2);
@@ -6693,8 +7038,8 @@ case 'rule': {
           ax = clamp((a.x + b.x) / 2, 0.1, 0.9);
           ay = clamp((a.y + b.y) / 2, 0.1, 0.9);
         }
-      } else if (this.artKNow > 0) {
-        const a = uv(d.fighters[this.artBy], this.tmpV);
+      } else if (this.artKNow > 0 || won) {
+        const a = uv(d.fighters[won ? d.winner! : this.artBy], this.tmpV);
         if (a.z < 1) ay = clamp(a.y, 0.3, 0.7);
       }
       // Eased, so the band slides to its place; set outright when the effect is only just starting.

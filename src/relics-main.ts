@@ -58,6 +58,14 @@ const TWEAK: Record<string, Partial<Place>> = {
   soullantern: { size: 34 },
   matryoshka: { size: 28 },
   springglove: { at: [16, -26, 0], size: 44 },
+  turtleshell: { at: [-10, 28, 0], size: 52 },
+  turtleshell_cracked: { at: [-10, 28, 0], size: 52 },
+  cometlance: { at: [-24, 40, 0], size: 84 },
+  sentry: { at: [-30, 34, 0], size: 50 },
+  mirrorbadge: { size: 30 },
+  imp: { at: [0, 62, 34], size: 36 },
+  squirebell: { size: 34 },
+  irondraught: { size: 32 },
   catapult: { at: [6, -24, 0], size: 40 },
 };
 /** The fighter's head is large and blocky; relics are sized up to read against it. */
@@ -85,6 +93,7 @@ function card(r: RelicIdea): HTMLElement {
   const img = new Image();
   img.src = `/art/relics/${r.id}.png`;
   img.alt = `${r.name}, the picture`;
+  img.onerror = () => (img.style.visibility = 'hidden'); // modelled before it was drawn
   const solo = document.createElement('div');
   solo.className = 'cell';
   const count = document.createElement('small');
@@ -163,8 +172,17 @@ function card(r: RelicIdea): HTMLElement {
 
 const TITLES: Record<WornOn, string> = { head: 'On the head', face: 'Over the face', neck: 'Round the neck and on the chest', back: 'On the back', shoulder: 'On the shoulder', arm: 'On the arm', belt: 'At the belt', feet: 'On the legs and feet' };
 const groups = document.getElementById('groups')!;
+{
+  const list = RELIC_IDEAS.filter((r) => r.fresh);
+  const h = document.createElement('h2');
+  h.textContent = `New: from the Smash item pass (${list.length})`;
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.append(...list.map(card));
+  groups.append(h, grid);
+}
 for (const on of Object.keys(TITLES) as WornOn[]) {
-  const list = RELIC_IDEAS.filter((r) => r.on === on);
+  const list = RELIC_IDEAS.filter((r) => r.on === on && !r.fresh);
   if (list.length === 0) continue;
   const h = document.createElement('h2');
   h.textContent = `${TITLES[on]} (${list.length})`;
@@ -173,7 +191,7 @@ for (const on of Object.keys(TITLES) as WornOn[]) {
   grid.append(...list.map(card));
   groups.append(h, grid);
 }
-document.getElementById('count')!.textContent = `${RELIC_IDEAS.length} relics, each with a picture from PixelLab and a model built in Blender.`;
+document.getElementById('count')!.textContent = `${RELIC_IDEAS.length} relics, each with a model built in Blender. All but the newest have a picture from PixelLab too.`;
 
 const camera = new THREE.PerspectiveCamera(26, 1, 1, 3000);
 let angle = 0.7;

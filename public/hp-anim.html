@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>swordfestival · HP bar animation, 10 takes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; background: #120e16; color: #fff4dc; font-family: 'M PLUS Rounded 1c', system-ui, sans-serif; }
+  header { padding: 14px 14px 6px; }
+  h1 { font-family: 'Dela Gothic One', sans-serif; font-size: 18px; margin: 0 0 4px; color: #ffb53a; font-weight: 400; }
+  p { margin: 0; font-size: 13px; opacity: 0.75; line-height: 1.4; }
+  .bar { display: flex; gap: 8px; padding: 8px 14px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; font-weight: 700; color: #fff4dc; background: #2a2233; border: 1px solid #4a3f58; border-radius: 6px; padding: 6px 12px; }
+  button.on { background: #ffb53a; color: #1a1420; border-color: #ffb53a; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 8px 10px 30px; }
+  @media (min-width: 1000px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .cell { background: #1c1622; border: 1px solid #332a3e; border-radius: 8px; overflow: hidden; }
+  .cell canvas { display: block; width: 100%; height: auto; }
+  .cap { padding: 6px 10px 9px; }
+  .cap b { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; font-size: 14px; color: #ffb53a; }
+  .cap span { display: block; font-size: 12px; opacity: 0.72; line-height: 1.35; margin-top: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HP bar animation · 10 takes</h1>
+  <p>The bars keep the look they have now. What changes from tile to tile is how they move: when a hit lands, when a meter fills, when the ultimate is ready, when health is low. Number 1 is the game today. Tell me the numbers to combine.</p>
+</header>
+<div class="bar">
+  <button id="slow">Slow motion</button>
+  <button id="bg">Bright background</button>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+const INK = '#1a1420', CREAM = '#fff4dc', GOLD = '#ffc83a', DARK = 'rgba(12, 10, 24, 0.88)';
+const W = 960, H = 196, BW = 452, PAD = 14;
+const T = (n, w = 800) => `${w} ${n}px 'M PLUS Rounded 1c', sans-serif`;
+const D = (n) => `${n}px 'Dela Gothic One', sans-serif`;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let speed = 1, bright = false, clock = 0;
+
+// --- the fight feeding the bars ------------------------------------------------
+const fresh = () => [
+  { name: 'Emberline', color: '#f0563a', art: '#ff9a3a', hp: 100, lag: 100, from: 100, dmg: 0, meter: 10, ult: 20, cost: 0.35, tier: 1, heat: 0.2, hit: 9, gain: 9, got: 0, ready: 0 },
+  { name: 'Bellhammer', color: '#4f8df5', art: '#ffe14a', hp: 100, lag: 100, from: 100, dmg: 0, meter: 0, ult: 35, cost: 0.45, tier: 2, heat: 0.6, hit: 9, gain: 9, got: 0, ready: 0 },
+];
+let F = fresh(), beat = 0.8, over = 0, seed = 7;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function step(dt) {
+  clock += dt;
+  for (const f of F) {
+    f.hit += dt; f.gain += dt;
+    if (f.hit > 0.45 && f.lag > f.hp) f.lag = Math.max(f.hp, f.lag - 70 * dt);
+    if (f.ult >= 100) { f.ready += dt; if (f.ready > 2.6) { f.ult = 0; f.ready = 0; } }
+    f.heat = Math.min(1, f.heat + dt * 0.03);
+  }
+  if (over > 0) { over -= dt; if (over <= 0) { F = fresh(); beat = 0.8; } return; }
+  beat -= dt;
+  if (beat > 0) return;
+  beat = 0.7 + rnd() * 0.8;
+  const v = rnd() < 0.56 ? 0 : 1, a = F[1 - v], d = F[v];
+  let dmg = 5 + rnd() * 15;
+  if (a.meter >= a.cost * 100 && rnd() < 0.5) { a.meter -= a.cost * 100; dmg += 8; }
+  d.from = d.hp;
+  d.hp = Math.max(0, d.hp - dmg);
+  d.dmg = d.from - d.hp;
+  d.hit = 0;
+  a.got = Math.min(100, a.meter + 13) - a.meter;
+  a.meter += a.got;
+  a.gain = 0;
+  if (a.ult < 100) a.ult = Math.min(100, a.ult + 11);
+  if (d.ult < 100) d.ult = Math.min(100, d.ult + 6);
+  if (d.hp <= 0) over = 2.2;
+}
+
+// --- drawing kit: the bars as they are in the game ------------------------------
+function label(ctx, s, x, y, font, fill, lw, align, max) {
+  ctx.font = font; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  if (lw) { ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.strokeText(s, x, y, max); }
+  ctx.fillStyle = fill; ctx.fillText(s, x, y, max);
+}
+// from/to run 0..1 from the centre of the screen outward.
+function slab(ctx, left, x, y, wide, tall, from, to) {
+  const lean = tall * 0.5 * (left ? 1 : -1);
+  const p0 = left ? x + wide * (1 - to) : x + wide * from, p1 = left ? x + wide * (1 - from) : x + wide * to;
+  ctx.beginPath();
+  ctx.moveTo(p0 + lean, y); ctx.lineTo(p1 + lean, y); ctx.lineTo(p1, y + tall); ctx.lineTo(p0, y + tall);
+  ctx.closePath();
+}
+const at = (left, x, wide, k) => (left ? x + wide * (1 - k) : x + wide * k); // where along the bar a fraction sits
+function bar(ctx, left, x, y, wide, tall, frac, color, o = {}) {
+  const k = clamp(frac, 0, 1), P = (a, b) => slab(ctx, left, x, y, wide, tall, a, b);
+  P(0, 1); ctx.fillStyle = DARK; ctx.fill();
+  if (o.lag !== undefined && o.lag > k) { P(k, Math.min(1, o.lag)); ctx.fillStyle = o.lagColor || '#ffffff'; ctx.fill(); }
+  if (k > 0.005) {
+    P(0, k); ctx.fillStyle = o.lit ? '#ffffff' : color; ctx.fill();
+    const g = ctx.createLinearGradient(0, y, 0, y + tall);
+    g.addColorStop(0, 'rgba(255,255,255,0.45)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = g; ctx.fill();
+    if (o.over) { ctx.save(); P(0, k); ctx.clip(); o.over(k); ctx.restore(); }
+  }
+  if (o.notch !== undefined) {
+    const nx = at(left, x, wide, o.notch), lean = tall * 0.5 * (left ? 1 : -1);
+    ctx.beginPath(); ctx.moveTo(nx + lean, y); ctx.lineTo(nx, y + tall); ctx.strokeStyle = o.notchColor || INK; ctx.lineWidth = o.notchW || 3; ctx.stroke();
+  }
+  if (o.glow) { ctx.save(); ctx.shadowColor = o.glow; ctx.shadowBlur = o.glowSize || 18; P(0, 1); ctx.strokeStyle = o.glow; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+  P(0, 1); ctx.strokeStyle = o.edge || CREAM; ctx.lineWidth = tall > 20 ? 3 : 2; ctx.lineJoin = 'miter'; ctx.stroke();
+}
+function gems(ctx, f, left, x, y, r = 11) {
+  for (let k = 0; k < 3; k++) {
+    const gx = left ? x + 12 + k * 26 : x - 12 - k * 26;
+    const gem = (q) => { ctx.beginPath(); ctx.moveTo(gx, y - q); ctx.lineTo(gx + q, y); ctx.lineTo(gx, y + q); ctx.lineTo(gx - q, y); ctx.closePath(); };
+    gem(r); ctx.fillStyle = DARK; ctx.fill();
+    if (k < f.tier) { gem(r); ctx.fillStyle = GOLD; ctx.fill(); }
+    else if (k === f.tier) { ctx.save(); gem(r); ctx.clip(); ctx.fillStyle = '#ff9a4a'; ctx.fillRect(gx - r, y + r - 2 * r * f.heat, 2 * r, 2 * r * f.heat); ctx.restore(); }
+    gem(r); ctx.strokeStyle = CREAM; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+/**
+ * One fighter's section, with whichever movements are switched on:
+ *   rattle  the health bar shakes sideways on a hit, harder for a bigger one
+ *   punch   the bar flashes white and squashes, and springs back
+ *   chunk   the health just lost breaks off, drops and fades, instead of draining in place
+ *   shards  blocky bits fly off the cut end
+ *   tick    the damage floats up off the cut end as a number, and the health number bumps
+ *   glint   a bright line rides the end of the bar and a sheen runs down it on a hit
+ *   alarm   under 30 health the bar pulses red and the number beats
+ *   juice   the meters: a flash where energy is gained, the art's mark lights when it can be paid for, the ultimate runs with stripes when ready
+ */
+function section(ctx, f, left, A = {}) {
+  const x0 = left ? PAD : W - PAD - BW, y = 8, tall = 38, t = f.hit, s = left ? -1 : 1; // s: the way "outward" points
+  const k = f.hp / 100, cut = at(left, x0, BW, k) + tall * 0.25 * (left ? 1 : -1);
+  const low = A.alarm && f.hp > 0 && f.hp < 30, beatP = 0.5 + 0.5 * Math.sin(clock * 11);
+  ctx.save();
+  if (A.rattle && t < 0.28) ctx.translate(Math.sin(t * 95) * (3 + f.dmg * 0.4) * (1 - t / 0.28), Math.cos(t * 70) * 1.5 * (1 - t / 0.28));
+  if (A.punch && t < 0.5) { const q = 0.22 * Math.exp(-9 * t) * Math.cos(26 * t); ctx.translate(0, y + tall / 2); ctx.scale(1 + q * 0.12, 1 - q); ctx.translate(0, -(y + tall / 2)); }
+  bar(ctx, left, x0, y, BW, tall, k, f.color, {
+    lag: A.chunk ? undefined : f.lag / 100,
+    edge: low ? `rgb(255,${Math.round(90 + 150 * beatP)},${Math.round(70 + 150 * beatP)})` : CREAM,
+    glow: low ? '#ff3355' : undefined, glowSize: 8 + 16 * beatP,
+    over: (kk) => {
+      if (A.punch && t < 0.3) { ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - t / 0.3)})`; ctx.fillRect(x0 - 40, y, BW + 80, tall); }
+      if (A.glint) {
+        // The standing edge light, and on a hit a band of sheen from the centre out to it.
+        const ex = at(left, x0, BW, kk);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.moveTo(ex + tall * 0.5 * (left ? 1 : -1), y); ctx.lineTo(ex + tall * 0.5 * (left ? 1 : -1) - s * 7, y); ctx.lineTo(ex - s * 7, y + tall); ctx.lineTo(ex, y + tall); ctx.fill();
+        const p = t / 0.4;
+        if (p < 1) { const bx = at(left, x0, BW, kk * p); ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - p * 0.5)})`; ctx.beginPath(); ctx.moveTo(bx + 30, y); ctx.lineTo(bx + 58, y); ctx.lineTo(bx + 18, y + tall); ctx.lineTo(bx - 10, y + tall); ctx.fill(); }
+        const idle = ((clock * 0.35 + (left ? 0 : 0.5)) % 1) * 1.6 - 0.3;
+        const ix = at(left, x0, BW, idle); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.moveTo(ix + 26, y); ctx.lineTo(ix + 44, y); ctx.lineTo(ix + 14, y + tall); ctx.lineTo(ix - 4, y + tall); ctx.fill();
+      }
+    },
+  });
+  if (A.chunk && t < 0.6 && f.dmg > 0) {
+    // The piece that was just cut away: it comes loose, tips, and drops out of the bar.
+    const p = t / 0.6, mid = at(left, x0, BW, (k + f.from / 100) / 2);
+    ctx.save();
+    ctx.translate(mid, y + tall / 2 + 260 * p * p);
+    ctx.rotate(s * 0.9 * p);
+    ctx.translate(-mid, -(y + tall / 2));
+    ctx.globalAlpha = (1 - p) ** 1.8;
+    slab(ctx, left, x0, y, BW, tall, k, f.from / 100);
+    ctx.fillStyle = t < 0.08 ? '#ffffff' : f.color; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    ctx.strokeStyle = CREAM; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  }
+  const numX = left ? x0 + BW - 14 : x0 + 14;
+  const bump = A.tick && t < 0.4 ? 1 + 0.45 * Math.exp(-9 * t) : low ? 1 + 0.12 * beatP : 1;
+  ctx.save();
+  ctx.translate(numX + (left ? -22 : 22), 28); ctx.scale(bump, bump);
+  label(ctx, String(Math.max(0, Math.ceil(f.hp))), left ? 22 : -22, 0, T(32), low ? '#ffd0d0' : A.tick && t < 0.15 ? '#ffffff' : CREAM, 6, left ? 'right' : 'left');
+  ctx.restore();
+  label(ctx, 'HP', left ? x0 + 30 : x0 + BW - 30, 28, T(18), CREAM, 5, left ? 'left' : 'right');
+  ctx.restore();
+
+  if (A.shards && t < 0.75 && f.dmg > 0) {
+    const n = 6 + Math.round(f.dmg * 0.6);
+    for (let i = 0; i < n; i++) {
+      const life = 0.4 + hash(i) * 0.35;
+      if (t >= life) continue;
+      const ang = (hash(i + 30) - 0.5) * 2.2 + (s > 0 ? 0 : Math.PI), v = 120 + hash(i + 60) * 240;
+      const px = cut + Math.cos(ang) * v * t, py = y + tall * hash(i + 90) + Math.sin(ang) * v * t * 0.6 - 60 * t + 520 * t * t;
+      const sz = (4 + hash(i + 120) * 7) * (1 - t / life);
+      ctx.fillStyle = INK; ctx.fillRect(px - sz / 2 - 1.5, py - sz / 2 - 1.5, sz + 3, sz + 3);
+      ctx.fillStyle = i % 3 === 0 ? '#ffffff' : f.color; ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+    }
+  }
+  if (A.tick && t < 0.8 && f.dmg > 0) {
+    const p = t / 0.8;
+    ctx.save(); ctx.globalAlpha = 1 - p * p * p;
+    const sc = 1 + 0.5 * Math.exp(-10 * t);
+    ctx.translate(clamp(cut, x0 + 40, x0 + BW - 40), y - 2 - 26 * (1 - (1 - p) ** 2) + (y + tall + 62)); ctx.scale(sc, sc);
+    label(ctx, `-${Math.round(f.dmg)}`, 0, 0, D(26), '#ffffff', 7, 'center');
+    ctx.restore();
+  }
+
+  // The two meters.
+  const wide = (BW - 16) / 2, gy = 56, gh = 24;
+  const gauge = (inner, name, frac, color, g, nameColor = CREAM, nameScale = 1) => {
+    const x = inner === left ? x0 + wide + 16 : x0;
+    bar(ctx, left, x, gy, wide, gh, frac, color, g);
+    const tx = left ? x + 18 : x + wide - 18;
+    ctx.save(); ctx.translate(tx, gy + 13); ctx.scale(nameScale, nameScale);
+    label(ctx, name, 0, 0, T(19), nameColor, 5, left ? 'left' : 'right');
+    ctx.restore();
+    return x;
+  };
+  const can = f.meter >= f.cost * 100, ready = f.ult >= 100, J = A.juice;
+  const glowP = 0.5 + 0.5 * Math.sin(clock * 7);
+  gauge(false, 'ART', f.meter / 100, GOLD, {
+    notch: f.cost,
+    notchColor: J && can ? '#ffffff' : INK, notchW: J && can ? 4 : 3,
+    glow: J && can ? GOLD : undefined, glowSize: 6 + 10 * glowP,
+    over: (kk) => {
+      if (!J) return;
+      const x = left ? x0 : x0 + wide + 16;
+      if (f.gain < 0.45) { // what was just gained, lit and cooling
+        const a0 = at(left, x, wide, kk), a1 = at(left, x, wide, Math.max(0, kk - f.got / 100));
+        ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - f.gain / 0.45)})`; ctx.fillRect(Math.min(a0, a1) - 14, gy, Math.abs(a1 - a0) + 28, gh);
+      }
+    },
+  }, J && can ? '#fff3b0' : CREAM, J && f.gain < 0.3 ? 1 + 0.18 * (1 - f.gain / 0.3) : 1);
+  gauge(true, ready ? 'ULTIMATE READY' : 'ULTIMATE', f.ult / 100, f.art, {
+    lit: ready && !J,
+    glow: J && ready ? f.art : undefined, glowSize: 10 + 16 * glowP,
+    over: () => {
+      if (!J || !ready) return;
+      const x = left ? x0 + wide + 16 : x0;
+      // Ready: bright bands run along it without stopping.
+      ctx.fillStyle = 'rgba(255,255,255,0.62)';
+      const off = (clock * 90) % 44;
+      for (let bx = x - 60 + off; bx < x + wide + 60; bx += 44) { ctx.beginPath(); ctx.moveTo(bx + 18, gy); ctx.lineTo(bx + 38, gy); ctx.lineTo(bx + 20, gy + gh); ctx.lineTo(bx, gy + gh); ctx.fill(); }
+    },
+  }, J && ready ? '#ffffff' : ready ? '#ffffff' : CREAM, J && ready ? 1 + 0.06 * glowP : 1);
+
+  label(ctx, f.name, left ? PAD : W - PAD, 128, D(32), f.color, 8, left ? 'left' : 'right', BW * 0.7);
+  gems(ctx, f, left, left ? PAD : W - PAD, 164);
+}
+
+const TAKES = [
+  ['Current', 'The game today: the health lost turns white, waits, then drains away. Nothing else moves.', {}],
+  ['Rattle', 'The health bar shakes on a hit, harder for a bigger one.', { rattle: true }],
+  ['Punch', 'The bar flashes white and squashes like it took the blow, then springs back.', { punch: true }],
+  ['Break-off', 'The health just lost comes loose as a piece, tips, and drops out of the bar.', { chunk: true }],
+  ['Shards', 'Blocky bits fly off the cut end of the bar, more for a bigger hit.', { shards: true }],
+  ['Damage number', 'The damage floats up under the cut end, and the health number bumps as it changes.', { tick: true }],
+  ['Glint', 'A bright edge rides the end of the health, a sheen runs out to it on a hit, and a faint one drifts by between hits.', { glint: true }],
+  ['Low health alarm', 'Under 30 the bar pulses red and the number beats. Nothing changes above that.', { alarm: true }],
+  ['Meter juice', 'Health as now. The meters move instead: energy gained flashes in, the art’s mark lights when it can be paid for, and a ready ultimate runs with bright bands.', { juice: true }],
+  ['All together', 'Rattle, break-off, shards, damage number, glint, the alarm and the meter juice at once, to see how much is too much.', { rattle: true, chunk: true, shards: true, tick: true, glint: true, alarm: true, juice: true }],
+];
+
+const tiles = TAKES.map(([name, says], k) => {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const canvas = document.createElement('canvas');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.innerHTML = `<b>${k + 1} · ${name}</b><span>${says}</span>`;
+  cell.append(canvas, cap);
+  document.getElementById('grid').append(cell);
+  return ctx;
+});
+
+let last = performance.now();
+function frame(now) {
+  step(Math.min(0.05, (now - last) / 1000) * speed);
+  last = now;
+  tiles.forEach((ctx, k) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    if (bright) { g.addColorStop(0, '#9fd0ee'); g.addColorStop(0.55, '#e9c79a'); g.addColorStop(1, '#7fae5c'); }
+    else { g.addColorStop(0, '#3a2440'); g.addColorStop(0.5, '#7a3a2c'); g.addColorStop(1, '#3a2a22'); }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = bright ? 'rgba(60,120,60,0.35)' : 'rgba(200,80,40,0.28)';
+    for (let n = 0; n < 7; n++) { ctx.beginPath(); ctx.arc(70 + n * 140, 40 + ((n * 53) % 90), 60 + ((n * 37) % 40), 0, Math.PI * 2); ctx.fill(); }
+    section(ctx, F[0], true, TAKES[k][2]);
+    section(ctx, F[1], false, TAKES[k][2]);
+  });
+  requestAnimationFrame(frame);
+}
+document.getElementById('slow').onclick = (e) => { speed = speed === 1 ? 0.3 : 1; e.target.classList.toggle('on', speed !== 1); };
+document.getElementById('bg').onclick = (e) => { bright = !bright; e.target.classList.toggle('on', bright); };
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(frame));
+</script>
+</body>
+</html>

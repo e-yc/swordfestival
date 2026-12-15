@@ -306,6 +306,7 @@ const DIVE_SPEED = 900;
 const DIVE_MAX = 1.7; // seconds under before it must surface
 // Arts and ultimates aimed into the air.
 const AIR_ANSWER: [number, number] = [600, 950]; // how fast the one who answered in the air is carried along the swing: spiking down, and across
+const RACE_MARGIN = 70; // how much nearer to an orb the opponent must be for it to be given up as theirs
 const PROWL_SPEED = 190; // the slow walk round someone who is down, while waiting to punish them
 const WALL_SCATTER = 0.42; // radians either way that a bounce off the treeline is turned
 const WAVE_CLIMB = 1700; // how fast an aimed wave gains or loses height, units/s
@@ -377,9 +378,16 @@ export const AIR_CLASH = 0.26; // blades locked, the two held apart
 const AIR_HOLD = AIR_CLASH + 0.16; // then the sword comes up, and down // the catch, the turn and the wind-up, hanging in the air, before the release
 const P_AIR_DODGE = 0.14; // chance, at each hit taken in the air, to dodge it: once per time in the air
 const AIR_DODGE_GROW = 0.07; // more for every hit already taken in this string
-const AIR_DODGE_SPEED = 780; // how fast it carries them sideways
-const AIR_DODGE_SAFE = 0.42; // seconds nothing can touch them
-export const AIR_DODGE_TIME = 0.34; // seconds the tuck and turn lasts
+const AIR_DODGE_WEAR = 0.5; // what each air dodge already made in the fight leaves of the chance of the next
+const AIR_DODGE_SPEED = 1350; // how fast it carries them sideways: held for the whole turn, then the air takes it off them
+const AIR_DODGE_SAFE = 0.24; // seconds nothing can touch them; after that they are falling, open, and can do nothing till they land
+const AIR_DODGE_REACH = 220; // how low they must have dropped before something on the ground can reach them
+const AIR_DODGE_PUNISH = 1.3; // what a hit is worth on someone caught after an air dodge
+const P_GREEDY = 0.24; // chance, sent flying with nothing coming at them, to air dodge anyway to be down sooner
+const GREEDY_LAG = 0.44; // and the longer landing that costs
+const P_READ_DODGE = 0.6; // chance the other one goes to punish an air dodge
+const P_READ_GREEDY = 0.95; // and a greedy one
+export const AIR_DODGE_TIME = 0.22; // seconds the tuck and turn lasts
 const AIR_DODGE_LAG = 0.3; // seconds stuck on landing, open to anything
 const AIR_BREAK = 0.03;
 const AIR_BREAK_GROW = 0.04;
@@ -754,7 +762,7 @@ export type DuelEvent =
   /** An attack passed through a roll's untouchable instant. `big` when it would have hurt. */
   | { type: 'evade'; step: number; fighter: Side; attacker: Side; damage: number; x: number; y: number; big: boolean }
   | { type: 'dodge'; step: number; fighter: Side; wake: boolean }
-  | { type: 'airdodge'; step: number; fighter: Side; attacker: Side; x: number; y: number; z: number; ang: number }
+  | { type: 'airdodge'; step: number; fighter: Side; attacker: Side; x: number; y: number; z: number; ang: number; greedy?: boolean }
   | { type: 'clash'; step: number; x: number; y: number }
   | { type: 'ult_start'; step: number; fighter: Side }
   | { type: 'last_stand'; step: number; fighter: Side }
@@ -1107,7 +1115,7 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
 
     switch (f.state) {
       case 'run': {
-        if (f.z <= 0) f.rt.airDodged = f.rt.adLag = 0; // on their feet again: the air dodge is theirs to use once more
+        if (f.z <= 0) f.rt.airDodged = f.rt.adLag = f.rt.greed = f.rt.adStunT = 0; // on their feet again: the air dodge is theirs to use once more
         // A slammed opponent within reach, and the nerve to go on: the combo continues.
         if (f.extendT > 0) {
           f.extendT -= DT;
@@ -1157,6 +1165,50 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
             this.startSlash(i, 2, false);
           }
           return;
+        }
+        // They have air dodged and are falling, helpless, or have just landed stuck: be where they
+        // come down and hit them as they do. A dodge of nothing at all is read nearly every time.
+        const dropping = o.state === 'fall' && !!o.rt.adLag;
+        if ((dropping || (o.state === 'reel' && o.rt.adStunT > 0)) && f.z <= 0 && this.winner === null && !(f.dazed > 0)) {
+          if (!o.rt.adRead) o.rt.adRead = this.rng.next() < (o.rt.adLag === 2 ? P_READ_GREEDY : P_READ_DODGE) ? 1 : 2;
+          if (o.rt.adRead === 1) {
+            const tl = dropping ? (o.vz + Math.sqrt(Math.max(0, o.vz * o.vz + 2 * FALL_G * Math.max(0, o.z)))) / FALL_G : 0;
+            const held = Math.min(tl, o.rt.adT || 0); // the turn keeps its full speed; the fade starts after
+            const drift = held + (1 - Math.exp(-CARRY_FADE * (tl - held))) / CARRY_FADE;
+            const lx = o.x + (o.rt.carryX || 0) * drift;
+            const ly = o.y + (o.rt.carryY || 0) * drift;
+            const ldx = lx - f.x;
+            const ldy = ly - f.y;
+            const ld = Math.sqrt(ldx * ldx + ldy * ldy) || 1;
+            const left = dropping ? tl + (o.rt.adLag === 2 ? GREEDY_LAG : AIR_DODGE_LAG) : o.rt.adStunT;
+            const kit = this.kits[i];
+            if (tl < 0.2 && left > 0.08) {
+              if (kit.moves.includes('light') && ld < this.lightRange(i) - 10) {
+                this.startLight(i, false);
+                return;
+              }
+              if (kit.moves.includes('heavy') && ld < this.heavyR(i) - 40 && this.heavyWind(i, 1) * 0.5 < left) {
+                this.startHeavy(i, true);
+                return;
+              }
+              if (ld < 640) {
+                this.startSlash(i, 1, false);
+                return;
+              }
+            }
+            // Not there yet: run for the spot.
+            const maxTurn = CHARGE_TURN * DT;
+            const turn = clamp(wrap(Math.atan2(ldy, ldx) - f.heading), -maxTurn, maxTurn);
+            f.heading += turn;
+            f.turn = turn / DT;
+            const want = ld > 140 ? CHARGE_SPEED * CHASE : 200;
+            f.speed += clamp(want - f.speed, -900 * DT, 1400 * DT);
+            f.x += Math.cos(f.heading) * f.speed * DT;
+            f.y += Math.sin(f.heading) * f.speed * DT;
+            f.facing = f.heading;
+            f.intent = 'circle';
+            break;
+          }
         }
         // Down, or just up and not yet touchable with a plan for them still pending: the quick
         // follow-ups (a grab) are timed inside that last instant.
@@ -1337,6 +1389,7 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
         // Between exchanges, go and get what is lying on the stage.
         // On the way in, one that is nearly on the line is taken in passing; with nothing left to do about someone who is down, any that is worth the walk.
         const orb = f.intent === 'charge' ? this.onWay(i, dist) : oppDown ? fetch ?? (f.follow === 'done' && this.wakeIn(o) > 0.5 ? this.wanted(i, dist) : undefined) : this.wanted(i, dist);
+        f.rt.fetch = orb ? orb.id + 1 : 0; // which orb this fighter is running for, for the other to see
         if (orb) {
           const px = orb.x - f.x;
           const py = orb.y - f.y;
@@ -1345,7 +1398,10 @@ const free = f.z <= 0 && (f.state === 'run' || ((f.state === 'heavy' || f.state 
           wy = wy * 0.3 + (py / pd) * 1.2;
           // The next attack waits while it is fetched, if it is near enough to be worth waiting for; a detour mid-charge does not use up the charge.
           if (f.intent === 'charge') f.chargeT -= DT * 0.8;
-          else f.tempo += pd < 700 ? DT : DT * 0.5;
+          else if (dist > 420) f.tempo += pd < 700 ? DT : DT * 0.5; // not with the opponent on top of them: then the fight goes on
+        } else if (f.rt.beaten && !oppDown && f.intent !== 'charge') {
+          // Beaten to it: the one fetching has their mind on the orb. Go at them now.
+          f.tempo = Math.min(f.tempo, 0.15);
         }
         // A sword with a grove planted keeps to it.
         const grove = f.intent === 'charge' ? undefined : this.zones.find((z) => z.owner === i && z.kind === 'grove');
@@ -2121,7 +2177,7 @@ if (f.rt.skeet) {
           // Still moving the way the blow was struck.
           f.x += f.rt.carryX * DT;
           f.y += f.rt.carryY * DT;
-          const fade = Math.exp(-CARRY_FADE * DT);
+          const fade = f.rt.adT > 0 ? 1 : Math.exp(-CARRY_FADE * DT); // an air dodge keeps all its speed through the turn
           f.rt.carryX *= fade;
           f.rt.carryY *= fade;
           const cx = f.x - CENTER;
@@ -2136,9 +2192,11 @@ if (f.rt.skeet) {
           f.z = f.vz = 0;
           if (f.rt.adLag) {
             // Down off an air dodge: stuck where they land for a moment, and open.
+            const lag = f.rt.adLag === 2 ? GREEDY_LAG : AIR_DODGE_LAG;
             f.rt.adLag = f.rt.carryX = f.rt.carryY = 0;
             this.events.push({ type: 'land', step: this.stepCount, fighter: i, x: f.x, y: f.y, big: false, slam: false });
-            this.enter(f, 'reel', AIR_DODGE_LAG);
+            this.enter(f, 'reel', lag);
+            f.rt.adStunT = lag;
             f.vx = f.vy = 0;
             break;
           }
@@ -2153,6 +2211,25 @@ if (f.rt.skeet) {
       }
 
       case 'launched': {
+        // Sent flying, nothing coming at them, and a long way still to go: some will spend the air
+        // dodge anyway, to drop out of the flight and be on their feet sooner. It is a gamble.
+        if (!f.rt.greed && f.t > 0.3) f.rt.greed = !f.rt.airDodged && this.rng.next() < P_GREEDY * AIR_DODGE_WEAR ** (f.rt.airDodges || 0) ? 1 : 2;
+        if (f.rt.greed === 1 && !f.rt.airDodged && !f.rt.loft && f.z > 240 && f.vz < 120 && !(f.dazed > 0) && f.hp > 0 && this.winner === null && o.state !== 'follow' && o.state !== 'sig') {
+          // Down and back toward the middle of the clearing.
+          let gx = CENTER - f.x;
+          let gy = CENTER - f.y;
+          const gl = Math.sqrt(gx * gx + gy * gy);
+          if (gl < 120) {
+            gx = -ux;
+            gy = -uy;
+          } else {
+            gx /= gl;
+            gy /= gl;
+          }
+          f.rt.greed = 2;
+          this.slip(i, gx, gy, true);
+          break;
+        }
         // Batted with Ember Boots on the batter: fire is left along the ground under the flight.
         if (f.rt.trail && f.vx * f.vx + f.vy * f.vy > 500 * 500) {
           f.rt.trailT = (f.rt.trailT ?? 0) - DT;
@@ -2472,10 +2549,23 @@ if (f.rt.skeet) {
   /** The orb fighter i would most like to fetch right now, if any is worth the walk. */
   private wanted(i: Side, oppDist: number): Pickup | undefined {
     const f = this.fighters[i];
+    const o = this.fighters[1 - i];
     let best: Pickup | undefined;
     let bestScore = 0;
+    f.rt.beaten = 0;
     for (const p of this.pickups) {
       const d = Math.sqrt((p.x - f.x) ** 2 + (p.y - f.y) ** 2);
+      // The other one is already running at it and will be there first: it is theirs. Racing them
+      // to it and losing is worse than using the moment they are busy.
+      if (o.state === 'run' && o.z <= 0 && !(o.dazed > 0) && o.rt.fetch === p.id + 1) {
+        const ox = p.x - o.x;
+        const oy = p.y - o.y;
+        const od = Math.sqrt(ox * ox + oy * oy) || 1;
+        if (od + RACE_MARGIN < d) {
+          f.rt.beaten = 1;
+          continue;
+        }
+      }
       const value =
         p.kind === 'heal' ? (f.hp < 55 ? 3.4 : f.hp < 85 ? 2 : 0.3)
         : 2;
@@ -4411,8 +4501,9 @@ if (f.rt.skeet) {
     if (d.state !== 'air' && d.state !== 'launched') return false;
     // Gone up after once already, they are ready for the next one.
     const wise = f.state === 'follow' ? LEAP_WISE * Math.max(0, (d.rt.upped || 1) - 1) : 0;
-    if (this.rng.next() >= Math.min(0.5, P_AIR_DODGE + AIR_DODGE_GROW * Math.max(0, f.chain - 1) + wise)) return false;
-    d.rt.airDodged = 1;
+    // The trick wears thin: every one already made this fight halves the chance of the next.
+    const worn = AIR_DODGE_WEAR ** (d.rt.airDodges || 0);
+    if (this.rng.next() >= Math.min(0.5, P_AIR_DODGE + AIR_DODGE_GROW * Math.max(0, f.chain - 1) + wise) * worn) return false;
     // Sideways off the line of the attack, to whichever side has more room, and a little away from it.
     const cx = d.x - CENTER;
     const cy = d.y - CENTER;
@@ -4422,24 +4513,36 @@ if (f.rt.skeet) {
     const gl = Math.sqrt(gx * gx + gy * gy) || 1;
     gx /= gl;
     gy /= gl;
+    this.slip(j, gx, gy, false);
+    d.meter = Math.min(100, d.meter + 6);
+    f.safe = false;
+    return true;
+  }
+
+  /**
+   * The air dodge itself, whatever it was for. Untouchable for the turn; then falling, open to
+   * anything that can reach, and able to do nothing until they land, stuck, a moment later.
+   */
+  private slip(j: Side, gx: number, gy: number, greedy: boolean): void {
+    const d = this.fighters[j];
     const z = d.z;
-    this.events.push({ type: 'airdodge', step: this.stepCount, fighter: j, attacker: i, x: d.x, y: d.y, z, ang: Math.atan2(gy, gx) });
+    d.rt.airDodged = 1;
+    d.rt.airDodges = (d.rt.airDodges || 0) + 1;
+    this.events.push({ type: 'airdodge', step: this.stepCount, fighter: j, attacker: (1 - j) as Side, x: d.x, y: d.y, z, ang: Math.atan2(gy, gx), greedy });
     this.enter(d, 'fall', 0);
     d.z = z;
-    d.vz = 240; // a hop out of it, then down
+    d.vz = greedy ? -520 : 240; // dodging a blow hops out of it; dodging nothing is aimed at the ground
     d.vx = d.vy = 0;
     d.skips = 0;
     d.otg = false;
     d.rt.loft = d.rt.loose = d.rt.tech = d.rt.trail = d.rt.bell = d.rt.geyser = 0;
-    d.rt.carryX = gx * AIR_DODGE_SPEED;
-    d.rt.carryY = gy * AIR_DODGE_SPEED;
+    d.rt.carryX = gx * AIR_DODGE_SPEED * (greedy ? 0.8 : 1);
+    d.rt.carryY = gy * AIR_DODGE_SPEED * (greedy ? 0.8 : 1);
     d.rt.adT = AIR_DODGE_TIME;
-    d.rt.adLag = 1;
+    d.rt.adLag = greedy ? 2 : 1;
+    d.rt.adRead = 0;
     d.invuln = AIR_DODGE_SAFE;
     d.facing = d.heading = Math.atan2(gy, gx);
-    d.meter = Math.min(100, d.meter + 6);
-    f.safe = false;
-    return true;
   }
 
   private parries(i: Side, j: Side, kind: AttackKind, base: number, ux: number, uy: number): boolean {
@@ -4558,6 +4661,7 @@ if (f.rt.skeet) {
     if (d.invuln > 0) return false;
     // An art or an ultimate can find someone in flight; nothing else can until they bounce.
     if (this.casting && d.state === 'launched' && d.z > 0 && !d.rt.loft) return true;
+    if (d.state === 'fall' && d.rt.adLag) return d.z < AIR_DODGE_REACH; // falling out of an air dodge, the turn over
     if (d.otg && (d.state === 'launched' || d.state === 'down')) return d.z < 260;
     if (d.state === 'sig') return !d.safe;
     if (d.state === 'dodge') return d.t >= DODGE_IFRAME;
@@ -4951,6 +5055,20 @@ if (f.rt.skeet) {
     const f = this.fighters[i];
     const d = this.fighters[j];
     if (this.parries(i, j, kind, base, ux, uy)) return true;
+    // Caught after an air dodge, in the fall or stuck on the landing: it costs more than the blow dodged would have.
+    let caught = false;
+    if (d.state === 'fall' && d.rt.adLag) {
+      caught = true;
+      const z = d.z;
+      d.rt.adLag = d.rt.carryX = d.rt.carryY = 0;
+      this.enter(d, z > 40 ? 'air' : 'reel', z > 40 ? 0 : 0.2);
+      d.z = z > 40 ? z : 0;
+      d.vz = 0;
+    } else if (d.state === 'reel' && d.rt.adStunT > 0) {
+      caught = true;
+      d.rt.adStunT = 0;
+    }
+    if (caught) this.events.push({ type: 'punish', step: this.stepCount, fighter: i, x: d.x, y: d.y });
     if (d.rt.loose && d.state === 'launched') {
       // Caught on the bounce: once a flight.
       d.rt.loose = 0;
@@ -4960,6 +5078,7 @@ if (f.rt.skeet) {
     let damage = base * DAMAGE * this.damageRamp() * (this.has(j, 'glass') ? GLASS_TAKEN : 1) * (this.has(j, 'giant') ? 0.86 : 1);
     // A long combo wears out: every hit past the third does a little less than the one before.
     damage *= Math.max(COMBO_FLOOR, 1 - COMBO_FADE * Math.max(0, f.chain - COMBO_FREE + 1));
+    if (caught) damage *= AIR_DODGE_PUNISH;
     if (f.surge > 0 && d.hp < LAST_STAND_HP) damage *= ULT_SURGE;
     if (d.brace > 0) damage *= WAKE_BRACE;
     // Caught recovering from a grab that missed.

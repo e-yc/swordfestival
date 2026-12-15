@@ -15,6 +15,8 @@ export interface RelicIdea {
   text: string;
   /** What you see when it fires. */
   cue: string;
+  /** From the pass over Smash's items: modelled, not yet drawn as a picture. */
+  fresh?: boolean;
 }
 
 export const RELIC_IDEAS: RelicIdea[] = [
@@ -42,12 +44,16 @@ export const RELIC_IDEAS: RelicIdea[] = [
   { id: 'voodoo', name: 'Voodoo Doll', on: 'belt', text: 'A third of every blow you take is paid back to the opponent a moment later.', cue: 'A purple thread between you that pulses, then a pin-prick flash on them.' },
   { id: 'pocketwatch', name: 'Stopped Watch', on: 'neck', text: 'Every fifteen seconds the opponent is frozen in time for a moment. You are not.', cue: 'A clock face over the arena, the opponent grey and mid-step, their effects hanging in the air.' },
   { id: 'musicbox', name: 'Music Box', on: 'belt', text: 'Every twelve seconds the box plays. An opponent in earshot cannot help but dance for a moment.', cue: 'Notes drifting out and the opponent hopping from foot to foot.' },
+  { id: 'mirrorbadge', name: 'Mirror Badge', on: 'neck', fresh: true, text: 'The next thing thrown at you bounces straight back at whoever threw it. Ready again after four seconds.', cue: 'The badge flashes, the wave turns round in a white snap, and the badge goes dull while it recovers.' },
   { id: 'bandolier', name: 'Bomb Bandolier', on: 'neck', text: 'Every dodge drops a lit bomb where you were.', cue: 'A round bomb with a sparking fuse, then a blast.' },
   // On the back
   { id: 'beehive', name: 'Beehive Pack', on: 'back', text: 'When you are struck, bees pour out and chase the one who struck you, stinging as they go, then fly home.', cue: 'A yellow swarm streaming across the arena and back.' },
   { id: 'anchor', name: 'Anchor', on: 'back', text: 'You cannot be juggled for long: after two hits in the air you drop anchor and slam straight down, shaking the ground.', cue: 'The anchor falls on its chain, you follow it down, a heavy ring on landing.' },
   { id: 'warfan', name: 'Great Fan', on: 'back', text: 'Each heavy swing sends a gust that blows the opponent far across the arena.', cue: 'White wind streaks and leaves, and a fighter skidding backwards.' },
-  { id: 'turtleshell', name: 'Turtle Shell', on: 'back', text: 'Blows to your back glance off. Knocked down, you pull in and slide across the arena as a spinning shell.', cue: 'A clang and sparks from behind; a green shell skating and rebounding off the edge.' },
+  { id: 'turtleshell', name: 'Turtle Shell', on: 'back', fresh: true, text: 'Only a blow from straight ahead can hurt you directly: blows to your sides and back glance off the shell. Arts and ultimates still go through. The shell cracks after turning aside 30 damage and breaks at 60.', cue: 'A clang and sparks off the shell; cracks spreading across it; green shards flying when it breaks.' },
+  { id: 'turtleshell_cracked', name: 'Turtle Shell, cracked', on: 'back', fresh: true, text: 'The same shell once it has turned aside half of what it can take.', cue: 'Dark cracks across the dome and one side plate broken short.' },
+  { id: 'sentry', name: 'Clockwork Sentry', on: 'back', fresh: true, text: 'Every 14 seconds you set a toy soldier down where you stand. It fires four rockets at the opponent, then winds down. Any hit knocks it over.', cue: 'The key turning on your back, the toy planted with a clank, small rockets in arcs.' },
+  { id: 'cometlance', name: 'Comet Lance', on: 'back', fresh: true, text: 'Every orb you take lights one segment. With all three lit, the lance fires a single shot across the whole arena. Being thrown knocks a segment dark.', cue: 'Segments lighting gold on your back, a warning line, then a streak of light the length of the stage.' },
   { id: 'rockets', name: 'Festival Rockets', on: 'back', text: 'When the opponent is far off, the rockets light and carry you across the arena into them.', cue: 'A trail of sparks and smoke the length of the arena, ending in a burst of fireworks.' },
   { id: 'teslacoil', name: 'Tesla Coil', on: 'back', text: 'For four seconds in every ten, anything near you is struck by arcs twice a second.', cue: 'Blue arcs jumping from your back; the coil dark and ticking while it rests.' },
   { id: 'monkey', name: 'Cymbal Monkey', on: 'back', text: 'When your combo reaches four hits, the monkey claps its cymbals and everything near you is stunned.', cue: 'A brass crash, a ring of gold, stars round the opponent\'s head.' },
@@ -58,6 +64,7 @@ export const RELIC_IDEAS: RelicIdea[] = [
   // On the shoulder
   { id: 'cannon', name: 'Shoulder Cannon', on: 'shoulder', text: 'Every five seconds the cannon fires a ball the way you are facing. It knocks back whatever it hits, and you a little too.', cue: 'A flash and smoke at your shoulder, a black ball in an arc, a blast.' },
   { id: 'parrot', name: 'Heckling Parrot', on: 'shoulder', text: 'Every nine seconds the parrot flies at the opponent and breaks whatever they were doing.', cue: 'A green streak, a flurry of feathers round their head, a wind-up cut short.' },
+  { id: 'imp', name: 'Clinging Imp', on: 'shoulder', fresh: true, text: 'Your fourth hit throws the imp onto the opponent\'s head. It drains them and feeds you until they land a hit on you.', cue: 'The imp leaping across, clamped on their head with its legs kicking, a red thread running back to you.' },
   { id: 'luckycat', name: 'Lucky Cat', on: 'shoulder', text: 'Your hits knock coins out of the opponent. Every eighth coin brings a giant gold coin down on their head.', cue: 'Coins scattering with each hit, then a coin the size of a cartwheel falling from the sky.' },
   { id: 'pufferfish', name: 'Pufferfish', on: 'shoulder', text: 'Caught in a combo, you puff up into a ball of spikes, breaking it and throwing the attacker off.', cue: 'Your body swelling round and spiked for a moment, the opponent bounced away.' },
   // On the arm
@@ -68,6 +75,8 @@ export const RELIC_IDEAS: RelicIdea[] = [
   // At the belt
   { id: 'orrery', name: 'Orrery Belt', on: 'belt', text: 'Three small planets circle your waist. Each bumps an opponent it touches, and each stops one thing thrown at you before it must reform.', cue: 'Three coloured balls in orbit, popping and returning.' },
   { id: 'balloons', name: 'Balloon Bundle', on: 'belt', text: 'Three balloons. Each one takes a launch for you: it pops, and you stay on the ground.', cue: 'Balloons bobbing above your hip; a pop and a puff of confetti each time one saves you.' },
+  { id: 'squirebell', name: "Squire's Bell", on: 'belt', fresh: true, text: 'Every 16 seconds the bell rings and a half-size squire runs in to fight beside you for 8 seconds. It can be knocked out.', cue: 'A bright ring from your hip and a small fighter in your colours dropping in with a wooden sword.' },
+  { id: 'irondraught', name: 'Iron Draught', on: 'belt', fresh: true, text: 'A blow that would throw you turns you to iron instead. For 4 seconds you cannot be thrown or staggered and take half damage, but you are slow and cannot dodge.', cue: 'Your whole body goes polished grey with a clang and sparks come off every hit.' },
   { id: 'soullantern', name: 'Soul Lantern', on: 'belt', text: 'Every hit you land frees a wisp that circles you. At five, they all fly at the opponent together.', cue: 'Pale blue wisps gathering round you, then a volley.' },
   { id: 'matryoshka', name: 'Nesting Doll', on: 'belt', text: 'At half health and again at a quarter, you leave a painted doll behind. The opponent cannot help attacking it first.', cue: 'A doll standing where you were, smaller each time, breaking open when struck.' },
   // On the legs and feet

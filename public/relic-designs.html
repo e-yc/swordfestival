@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>swordfestival · relic designs from the Smash item pass</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; background: #120e16; color: #fff4dc; font-family: 'M PLUS Rounded 1c', system-ui, sans-serif; }
+  header { padding: 16px 14px 4px; max-width: 760px; margin: 0 auto; }
+  h1 { font-family: 'Dela Gothic One', sans-serif; font-size: 19px; margin: 0 0 6px; color: #ffb53a; font-weight: 400; }
+  header p { margin: 0 0 6px; font-size: 13px; opacity: 0.8; line-height: 1.45; }
+  .list { display: grid; gap: 10px; padding: 10px; max-width: 760px; margin: 0 auto 40px; }
+  .card { background: #1c1622; border: 1px solid #332a3e; border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 104px 1fr; gap: 12px; }
+  .pic { width: 104px; height: 104px; background: #251d2e; border-radius: 8px; display: grid; place-items: center; }
+  .pic img { width: 88px; height: 88px; image-rendering: pixelated; }
+  .pic svg { width: 100px; height: 100px; shape-rendering: crispEdges; }
+  h2 { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; font-size: 16px; margin: 0 0 4px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+  .tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 20px; background: #2e2538; color: #d9cfe6; }
+  .tag.have { background: #1f3a2a; color: #8be0a4; }
+  .tag.need { background: #43281c; color: #ffb27a; }
+  .rows { grid-column: 1 / -1; display: grid; gap: 5px; }
+  .row { font-size: 13px; line-height: 1.45; }
+  .row b { color: #ffcf7a; font-weight: 800; }
+  .common { color: #d5dbe3; } .rare { color: #58b0ff; } .epic { color: #c77dff; } .legendary { color: #ffa62b; }
+  .note { font-size: 12.5px; opacity: 0.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Relic designs · Smash item pass</h1>
+  <p>Ten relics drawn from how Smash items work. Four already have a picture and a block model from the earlier batch of fifty; six are new. None is in the fight yet.</p>
+  <p>All six new ones, and a new shell that wraps the ribs, are now modelled in Blender. See them as blocks and worn on a fighter on the <a href="/relics.html" style="color:#ffb53a">relics on trial</a> page, at the top. The sketches here only show where each sits.</p>
+</header>
+<div class="list" id="list"></div>
+<script>
+const G = '#4b4058', G2 = '#5a4e69', OPP = '#3d5f8f', OPP2 = '#4a70a8';
+// A blocky fighter in side view, facing right, on a 96 grid.
+const fighter = (x, y, s = 1, a = G, b = G2) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="0" y="0" width="22" height="20" fill="${b}"/><rect x="15" y="7" width="4" height="4" fill="#120e16"/><rect x="2" y="21" width="18" height="24" fill="${a}"/><rect x="8" y="24" width="7" height="18" fill="${b}"/><rect x="3" y="46" width="7" height="18" fill="${b}"/><rect x="12" y="46" width="7" height="18" fill="${a}"/></g>`;
+const r = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+const svg = (inner) => `<svg viewBox="0 0 96 96">${inner}</svg>`;
+const SKETCH = {
+  bell: svg(fighter(14, 20) + r(31, 62, 10, 3, '#b07a1c') + r(30, 65, 12, 9, '#ffc94a') + r(28, 74, 16, 3, '#ffe08a') + r(35, 77, 3, 3, '#b07a1c') +
+    fighter(58, 46, 0.62, '#b3472f', '#e0603f') + r(74, 58, 14, 2, '#f1f1f1')),
+  sentry: svg(fighter(10, 20) + r(60, 60, 18, 6, '#6c7a86') + r(63, 46, 12, 14, '#c8463a') + r(65, 38, 8, 8, '#f3d9b0') + r(64, 32, 10, 6, '#22202a') + r(75, 49, 14, 4, '#8f9aa6') + r(90, 48, 4, 6, '#ffd24a') + r(56, 50, 6, 3, '#ffc94a')),
+  badge: svg(fighter(34, 16) + r(50, 42, 12, 12, '#e8f4ff') + r(52, 44, 8, 8, '#8fd0ff') + r(54, 46, 3, 3, '#ffffff') + r(72, 44, 14, 3, '#ffb53a') + r(66, 38, 5, 3, '#ffb53a') + r(66, 50, 5, 3, '#ffb53a')),
+  flask: svg(fighter(34, 16, 1, '#8e98a4', '#c3ccd6') + r(52, 58, 8, 4, '#6b5a3c') + r(50, 62, 12, 12, '#9aa6b2') + r(52, 65, 8, 6, '#dfe6ee')),
+  imp: svg(fighter(34, 26, 1, OPP, OPP2) + r(36, 12, 18, 14, '#7a2f8f') + r(34, 8, 5, 6, '#7a2f8f') + r(51, 8, 5, 6, '#7a2f8f') + r(40, 16, 3, 3, '#ffe66b') + r(47, 16, 3, 3, '#ffe66b') + r(38, 26, 3, 5, '#b04ccc') + r(49, 26, 3, 5, '#b04ccc') + r(12, 40, 14, 2, '#ff6b8a') + r(8, 39, 4, 4, '#ff6b8a')),
+  lance: svg(fighter(40, 16) + r(34, 6, 5, 22, '#ffd24a') + r(34, 30, 5, 22, '#ffd24a') + r(34, 54, 5, 22, '#5a4e69') + r(32, 2, 9, 5, '#fff2b0') + r(31, 28, 11, 2, '#b07a1c') + r(31, 52, 11, 2, '#b07a1c')),
+};
+const R = [
+  { name: "Squire's Bell", rar: 'legendary', on: 'Belt', art: SKETCH.bell, need: 'bell only; the squire is a half-size fighter in your colours',
+    does: 'Every 16 seconds the bell rings and a squire runs in to fight beside you for 8 seconds.',
+    see: 'A bright ring from your hip, a half-size fighter in your colours dropping in with a wooden sword, and a puff of smoke when it goes.',
+    rules: 'The squire chases the opponent and makes quick cuts for 3 each. It has 15 health and any hit that reaches it counts. The opponent does not aim at it, but sweeps and blasts catch it. One squire at a time.',
+    smash: 'Assist Trophy, the melee chaser kind that can be knocked out.' },
+  { name: 'Beehive Pack', rar: 'rare', on: 'Back', art: '<img src="/art/relics/beehive.png" alt="">', have: true,
+    does: 'When you are struck, bees pour out and chase the one who struck you, then fly home.',
+    see: 'A yellow swarm streaming across the arena and back to the hive.',
+    rules: 'The swarm follows for 3 seconds and stings five times for 1 each. Each sting breaks a wind-up a little. The hive needs 6 seconds before it can empty again.',
+    smash: 'Beehive.' },
+  { name: 'Clockwork Sentry', rar: 'epic', on: 'Back, until it is set down', art: SKETCH.sentry, need: 'a wind-up toy soldier with a small cannon and a key in its back',
+    does: 'Every 14 seconds you set a toy soldier down where you stand. It fires rockets at the opponent until it winds down.',
+    see: 'The key turning on your back, the toy planted with a clank, four small rockets in arcs, then it topples.',
+    rules: 'Four rockets over 6 seconds, 4 damage each, with a small blast. Any hit knocks it over at once. It never moves.',
+    smash: 'Assist Trophy, the turret kind.' },
+  { name: 'Mirror Badge', rar: 'rare', on: 'Chest', art: SKETCH.badge, need: 'a round polished badge with a star cut in it',
+    does: 'The next thing thrown at you bounces straight back at whoever threw it.',
+    see: 'The badge flashes, the slash wave or rocket turns round in a white snap, and the badge goes dull while it recovers.',
+    rules: 'Sends back slash waves, shards, rockets and thorns, at full damage. Ready again after 4 seconds. Does nothing against swings or arts. Only offered when the opponent\'s sword throws things.',
+    smash: 'Franklin Badge.' },
+  { name: 'Iron Draught', rar: 'epic', on: 'Belt', art: SKETCH.flask, need: 'a stoppered steel flask',
+    does: 'A blow that would throw you turns you to iron instead. For 4 seconds you cannot be thrown or staggered and take half damage, but you are slow and cannot dodge.',
+    see: 'Your whole body goes polished grey with a clang, sparks come off every hit, and the colour drains back in at the end.',
+    rules: 'Fires on the first launching hit after it is ready. Ready again 14 seconds after the iron wears off. In the air you drop like a stone.',
+    smash: 'Metal Box.' },
+  { name: 'Stopped Watch', rar: 'epic', on: 'Neck', art: '<img src="/art/relics/pocketwatch.png" alt="">', have: true,
+    does: 'Every 15 seconds the opponent is caught in slow time for a moment. You are not.',
+    see: 'A clock face over the arena, the opponent grey and dragging, their effects hanging in the air.',
+    rules: 'Changed from the earlier design, which froze them outright: now they run at a third of their speed for 2.5 seconds. A full freeze is a free hit every time; slow time still lets them dodge badly.',
+    smash: 'Timer.' },
+  { name: 'Dragon Snout', rar: 'rare', on: 'Face', art: '<img src="/art/relics/dragonsnout.png" alt="">', have: true,
+    does: 'After you land a heavy blow, you breathe a cone of fire.',
+    see: 'A fan of flame from your face, close and wide.',
+    rules: 'The cone reaches about two body lengths, deals 6 and sets the opponent alight for 2 seconds. Unchanged from the earlier design.',
+    smash: 'Superspicy Curry.' },
+  { name: 'Turtle Shell', rar: 'legendary', on: 'Back, wrapping the sides', art: '<img src="/art/relics/turtleshell.png" alt="">', have: true,
+    does: 'Only a blow from straight ahead can hurt you directly. Blows to your sides and back glance off the shell. Arts and ultimates still go through. The shell can be broken.',
+    see: 'A clang and a spray of sparks off the shell, cracks spreading across it, and green shards flying when it breaks.',
+    rules: 'Front means the third of a circle you are facing. A basic attack from outside it (light cut, heavy swing, lunge, slash wave) does no damage and does not throw you. Arts and ultimates always land. Fire, frost, poison and ground hazards still wear you down. The shell cracks once it has turned aside 30 damage and shatters at 60; after that it is gone for the fight. There is a whole model and a cracked one.',
+    smash: 'Back Shield.',
+    ask: 'Still to settle: whether to keep the old second half, where a knocked-down wearer slides across the arena as a spinning shell (I would drop it).' },
+  { name: 'Clinging Imp', rar: 'epic', on: 'Shoulder, then the opponent\'s head', art: SKETCH.imp, need: 'a small purple imp with big ears and a wide mouth',
+    does: 'Your fourth hit throws the imp onto the opponent\'s head. It drains them and feeds you until they land a hit on you.',
+    see: 'The imp leaping across, clamped on their head with its legs kicking, and a red thread running back to you.',
+    rules: 'Drains 2 health a second, all of it to you, for up to 5 seconds. Any hit the opponent lands on you knocks it loose. It walks home and counts four hits again.',
+    smash: 'Metroid assist, the latch-on kind.' },
+  { name: 'Comet Lance', rar: 'legendary', on: 'Back', art: SKETCH.lance, need: 'a lance in three segments that light one by one',
+    does: 'Every orb you take lights one segment. With all three lit, the lance fires a single shot across the whole arena. A heavy blow knocks a segment dark.',
+    see: 'Segments lighting gold on your back, then a long pause, a line of light the length of the stage and a crater.',
+    rules: 'The shot deals 30 and throws hard, after a half-second warning line the opponent can dodge. Being thrown costs one lit segment. After firing it starts again from nothing.',
+    smash: 'Dragoon and Daybreak, the collect-three items.' },
+];
+const list = document.getElementById('list');
+for (const x of R) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `<div class="pic">${x.art}</div>
+    <div><h2 class="${x.rar}">${x.name}</h2>
+      <div class="tags"><span class="tag">${x.rar[0].toUpperCase() + x.rar.slice(1)}</span><span class="tag">Worn: ${x.on}</span>
+      <span class="tag ${x.have ? 'have' : 'need'}">${x.have ? 'Has picture and model' : 'Modelled, no picture yet'}</span></div>
+      <div class="row">${x.does}</div></div>
+    <div class="rows">
+      <div class="row"><b>You see</b> ${x.see}</div>
+      <div class="row"><b>Rules</b> ${x.rules}</div>
+      ${x.need ? `<div class="row"><b>To model</b> ${x.need}.</div>` : ''}
+      ${x.ask ? `<div class="row"><b>Open</b> ${x.ask}</div>` : ''}
+      <div class="row note">From Smash: ${x.smash}</div>
+    </div>`;
+  list.appendChild(el);
+}
+</script>
+</body>
+</html>
